@@ -344,6 +344,12 @@ describe("宿題と生徒の編集と削除", () => {
     const values = { p_id: id, p_title: "x", p_problem_ids: problems, p_pdfs: {} };
     for (const { error } of [
       await outsider.rpc("update_assignment", values),
+      await outsider.rpc("update_dated_assignment", { ...values, p_issued_on: "2026-01-05" }),
+      await outsider.rpc("create_dated_assignment", {
+        ...values,
+        p_issued_on: "2026-01-05",
+        p_student_ids: [person],
+      }),
       await outsider.rpc("set_assignment_closed", { p_id: id, p_closed: true }),
       await outsider.rpc("set_assignment_trashed", { p_id: id, p_trashed: true }),
       await outsider.rpc("delete_assignments", { p_ids: [id] }),
@@ -357,7 +363,8 @@ describe("宿題と生徒の編集と削除", () => {
   test("問題を入れ替えて並べ直しても、続けて出す問題の理解度は残る", async () => {
     const added = await saveProblem("P3");
     const { data: old } = await teacher
-      .rpc("update_assignment", {
+      .rpc("update_dated_assignment", {
+        p_issued_on: "2026-01-05",
         p_id: id,
         p_title: "後",
         p_problem_ids: [added, problems[0]],
@@ -372,6 +379,11 @@ describe("宿題と生徒の編集と削除", () => {
       .order("position");
     expect(data?.map((p) => p.problem_id)).toEqual([added, problems[0]]);
     expect(await understanding()).toEqual([{ problem_id: problems[0] }]);
+    const issued = await teacher.from("issued_problems").select("*").eq("student_id", person);
+    // 日本時間の 2026-01-05
+    expect(issued.data?.map((i) => Date.parse(i.last_issued_at!))).toEqual(
+      Array(2).fill(Date.parse("2026-01-04T15:00:00Z")),
+    );
     await teacher.storage.from("pdfs").remove([oldPdf]);
     expect((await admin.storage.from("pdfs").download(oldPdf)).error).not.toBeNull();
   });

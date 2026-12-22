@@ -103,7 +103,10 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.getByRole("checkbox", { name: first }).check();
   await page.getByRole("checkbox", { name: second }).check();
   await page.getByRole("button", { name: `${second}を上へ` }).click();
-  await page.getByLabel("宿題名").fill(`第1回 ${tag}`);
+  // 出題日は今日から始まり、変えるとPDFの名前と表題も変わる
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+  await expect(page.getByLabel("出題日")).toHaveValue(today);
+  await page.getByLabel("出題日").fill("2027-01-05");
   await page.getByLabel("提出期限").fill("2027-01-08");
   // 生徒が1人なら、宿題と回答がそのまま保存される
   const downloads: Download[] = [];
@@ -111,10 +114,10 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.getByRole("button", { name: "PDFを作る" }).click();
   await expect(page).toHaveURL(/\/assignments\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   await expect.poll(() => downloads.length).toBe(2);
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+  await expect(page.getByRole("heading", { name: "宿題（1月5日出題）" })).toBeVisible();
   expect(downloads.map((d) => d.suggestedFilename()).sort()).toEqual([
-    `宿題_${student}_${today}出題.pdf`,
-    `宿題回答_${student}_${today}出題.pdf`,
+    `宿題_${student}_2027-01-05出題.pdf`,
+    `宿題回答_${student}_2027-01-05出題.pdf`,
   ]);
   await expect(page.getByRole("listitem").filter({ hasText: "第1問" })).toContainText(second);
   await expect(page.getByRole("listitem").filter({ hasText: "第2問" })).toContainText(first);
@@ -139,10 +142,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(
     page.getByRole("cell", { name: "方針がわかった 1問 まったくわからなかった 1問" }),
   ).toBeVisible();
-  await page
-    .getByRole("row")
-    .getByRole("link", { name: `第1回 ${tag}` })
-    .click();
+  await page.getByRole("row").getByRole("link", { name: "宿題（1月5日出題）" }).click();
 
   await page.getByRole("button", { name: "宿題と回答（2ファイル）" }).click();
   await expect.poll(() => downloads.length).toBe(4);
@@ -161,11 +161,12 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByText("（2問）")).toBeVisible();
   await page.getByLabel("キーワード").fill(tag);
   await expect(page.getByText("出題済み")).toHaveCount(2);
+  await expect(page.getByText(`${student}　2027/01/05`)).toHaveCount(2);
   await page.getByLabel("出したことのある問題を隠す").check();
   await expect(page.getByText("該当する問題はありません。")).toBeVisible();
 
   await page.getByRole("link", { name: "宿題管理" }).first().click();
-  await expect(page.getByRole("row").filter({ hasText: `第1回 ${tag}` })).toContainText(student);
+  await expect(page.getByRole("row").filter({ hasText: student })).toContainText("2027/01/05");
 });
 
 test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ page }) => {
@@ -184,12 +185,11 @@ test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ p
   await page.getByLabel(`甲 ${tag}`).check();
   await page.getByLabel(`乙 ${tag}`).check();
   await page.getByRole("checkbox", { name: `共通 ${tag}` }).check();
-  await page.getByLabel("宿題名").fill(`二人 ${tag}`);
   const names: string[] = [];
   page.on("download", (download) => names.push(download.suggestedFilename()));
   await page.getByRole("button", { name: "PDFを作る" }).click();
   await expect(page).toHaveURL(/\/assignments$/, { timeout: 30_000 });
-  await expect(page.getByRole("row").filter({ hasText: `二人 ${tag}` })).toHaveCount(2);
+  await expect(page.getByRole("row").filter({ hasText: tag })).toHaveCount(2);
   await expect.poll(() => names.length).toBe(4);
   expect(names.filter((n) => n.includes(`甲 ${tag}`))).toHaveLength(2);
 });
@@ -206,11 +206,11 @@ test("数式に誤りがあれば、宿題を記録せずに知らせる", async
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
   await page.getByRole("main").getByRole("link", { name: "宿題を作る" }).click();
   await page.getByRole("checkbox", { name: `誤り ${tag}` }).check();
-  await page.getByLabel("宿題名").fill(`失敗 ${tag}`);
   await page.getByRole("button", { name: "PDFを作る" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText(`「誤り ${tag}」の問題文`);
   await page.goto("/assignments");
-  await expect(page.getByText(`失敗 ${tag}`)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "宿題管理" })).toBeVisible();
+  await expect(page.getByText(`生徒 ${tag}`)).toHaveCount(0);
 });
 
 test("AIの出力を取り込み、通信が遅くても押した直後に読み込み中と出す", async ({ page }) => {
@@ -488,12 +488,12 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   await expect(clear).toBeEnabled();
 
   await page.getByRole("link", { name: "編集", exact: true }).click();
-  await page.getByLabel("宿題名").fill(`直した ${tag}`);
+  await page.getByLabel("出題日").fill("2026-02-03");
   await page.getByRole("checkbox", { name: `後 ${tag}` }).check();
   await page.getByRole("button", { name: `後 ${tag}を上へ` }).click();
   await page.getByRole("button", { name: "保存してPDFを作り直す" }).click();
   await expect(page).toHaveURL(url, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: `直した ${tag}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "宿題（2月3日出題）" })).toBeVisible();
   const items = page.getByRole("main").getByRole("listitem");
   await expect(items.first()).toContainText(`後 ${tag}`);
   await expect(items.nth(1).getByRole("button", { name: "方針がわかった" })).toHaveAttribute(
@@ -503,7 +503,7 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   expect((await page.request.get(`/api/pdfs/${url.split("/").pop()}/both`)).ok()).toBe(true);
 
   await page.goto("/assignments");
-  const row = page.getByRole("row").filter({ hasText: `直した ${tag}` });
+  const row = page.getByRole("row").filter({ hasText: `生徒 ${tag}` });
   const press = async (target: typeof row, name: RegExp) => {
     await target.getByRole("button", { name }).click();
     await expect(target).toHaveCount(0);

@@ -6,7 +6,8 @@ export type AssignmentRow = {
   id: string;
   title: string;
   dueOn: string | null;
-  createdAt: string;
+  /** 出題日。例: 2026-12-22 */
+  issuedOn: string;
   /** 授業で解説し終えたか */
   closed: boolean;
   trashed: boolean;
@@ -18,7 +19,7 @@ export type AssignmentRow = {
   results: { studentId: string; problemId: string; understanding: Understanding }[];
 };
 
-const COLUMNS = `id, title, due_on, created_at, closed_at, archived_at,
+const COLUMNS = `id, title, due_on, issued_on, closed_at, archived_at,
   assignment_students (students (id, display_name, archived_at), assignment_results (problem_id, understanding)),
   assignment_problems (position, problems (id, title))` as const;
 
@@ -28,6 +29,7 @@ export async function listAssignments(supabase: Supabase): Promise<AssignmentRow
     supabase
       .from("assignments")
       .select(COLUMNS)
+      .order("issued_on", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to),
@@ -49,7 +51,7 @@ function toRow(row: {
   id: string;
   title: string;
   due_on: string | null;
-  created_at: string;
+  issued_on: string;
   closed_at: string | null;
   archived_at: string | null;
   assignment_students: {
@@ -62,7 +64,7 @@ function toRow(row: {
     id: row.id,
     title: row.title,
     dueOn: row.due_on,
-    createdAt: row.created_at,
+    issuedOn: row.issued_on,
     closed: row.closed_at !== null,
     trashed: row.archived_at !== null,
     studentTrashed: row.assignment_students.every((s) => s.students.archived_at !== null),

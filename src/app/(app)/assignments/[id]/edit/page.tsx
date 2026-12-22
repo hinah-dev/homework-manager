@@ -49,12 +49,12 @@ export default async function EditAssignmentPage({ params }: { params: Promise<{
             a.problems.map((p) => ({
               studentId: student.id,
               problemId: p.id,
-              lastIssuedAt: a.createdAt,
+              lastIssuedAt: a.issuedOn,
             })),
           )
           .filter((i, n, all) => all.findIndex((x) => x.problemId === i.problemId) === n)}
         initial={{
-          title: assignment.title,
+          issuedOn: assignment.issuedOn,
           dueOn: assignment.dueOn ?? "",
           studentIds: [student.id],
           problemIds: assignment.problems.map((p) => p.id).filter((p) => usable.has(p)),

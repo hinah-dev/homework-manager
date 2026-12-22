@@ -12,12 +12,21 @@ import { removePdfs } from "./remove-pdfs";
 import type { Understanding } from "./understanding";
 
 export type AssignmentInput = {
-  title: string;
+  /** 出題日。例: 2026-12-22 */
+  issuedOn: string;
   dueOn: string | null;
   studentId: string;
   problemIds: string[];
   onePerPage: boolean;
 };
+
+const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value));
+
+/** 例: 宿題（12月22日出題） */
+function assignmentTitle(issuedOn: string) {
+  const [, month, day] = issuedOn.split("-").map(Number);
+  return `宿題（${month}月${day}日出題）`;
+}
 
 /**
  * 1人の生徒に出すPDFを作って保存し、宿題として記録する。
@@ -27,9 +36,10 @@ export async function saveAssignment(
   input: AssignmentInput,
   editing?: string,
 ): Promise<{ id: string } | { error: string }> {
-  if (!input.title.trim() || !input.studentId || input.problemIds.length === 0) {
-    return { error: "宿題名を入力し、生徒と問題を1つ以上選んでください。" };
+  if (!isDay(input.issuedOn) || !input.studentId || input.problemIds.length === 0) {
+    return { error: "出題日を入力し、生徒と問題を1つ以上選んでください。" };
   }
+  const title = assignmentTitle(input.issuedOn);
   const supabase = await createClient();
   const [{ data: problems, error }, { data: student, error: studentError }, cover, before] =
     await Promise.all([
@@ -61,11 +71,11 @@ export async function saveAssignment(
   try {
     const pdfs = await generatePdfs(
       {
-        title: input.title.trim(),
+        title,
         studentName: student.display_name,
         dueOn: input.dueOn,
         cover,
-        issuedOn: before?.createdAt ?? new Date().toISOString(),
+        issuedOn: input.issuedOn,
         onePerPage: input.onePerPage,
         siteUrl: (await headers()).get("origin") ?? "",
         problems: ordered.map((p) => ({
@@ -97,17 +107,18 @@ export async function saveAssignment(
     }
     const values = {
       p_id: id,
-      p_title: input.title,
+      p_issued_on: input.issuedOn,
+      p_title: title,
       p_due_on: input.dueOn ?? undefined,
       p_problem_ids: input.problemIds,
       p_pdfs: paths,
     };
     if (editing) {
-      const { data: old, error } = await supabase.rpc("update_assignment", values);
+      const { data: old, error } = await supabase.rpc("update_dated_assignment", values);
       if (error) throw error;
       await removePdfs(supabase, old);
     } else {
-      const { error } = await supabase.rpc("create_assignment", {
+      const { error } = await supabase.rpc("create_dated_assignment", {
         ...values,
         p_student_ids: [input.studentId],
       });

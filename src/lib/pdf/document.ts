@@ -23,7 +23,7 @@ export type PdfInput = {
   dueOn: string | null;
   problems: PdfProblem[];
   cover: Cover;
-  /** 作った日時 */
+  /** 出題日。例: 2026-12-22 */
   issuedOn: string;
   onePerPage: boolean;
   /** 動かせる図のリンクに使う、このサイトのアドレス */
@@ -142,7 +142,6 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
       both: "",
     }[kind];
     const box = withCommas(boxed.trim());
-    const year = new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" });
     return `<div class="cover">
 <h1>${escapeHtml(input.title)}${suffix}</h1>
 <table class="who"><tr><th>氏名</th><td>${escapeHtml(input.studentName)}</td></tr>
@@ -150,7 +149,7 @@ ${input.dueOn ? `<tr><th>提出期限</th><td>${formatDate(input.dueOn)}</td></t
 ${box ? `<p class="box">${escapeHtml(box)}</p>` : ""}
 <h2>注意事項</h2><ol class="notes">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ol>
 ${kind === "problems" ? "" : contents}
-${owner ? `<p class="copyright">© ${year.format(new Date(input.issuedOn))} ${escapeHtml(owner)}</p>` : ""}
+${owner ? `<p class="copyright">© ${input.issuedOn.slice(0, 4)} ${escapeHtml(owner)}</p>` : ""}
 </div>`;
   };
   const problems = () => header("") + sections("body");

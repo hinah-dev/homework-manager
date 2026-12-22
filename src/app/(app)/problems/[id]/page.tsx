@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { ProblemEditor } from "@/features/problems/problem-editor";
 import { listCandidates, listUnits } from "@/features/problems/queries";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -23,7 +23,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
     supabase
       .from("assignment_problems")
       .select(
-        "assignments (id, title, created_at, archived_at, assignment_students (students (id, display_name)))",
+        "assignments (id, title, issued_on, archived_at, assignment_students (students (id, display_name)))",
       )
       .eq("problem_id", id),
     listUnits(supabase),
@@ -36,7 +36,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
   const issued = history.data
     .map((h) => h.assignments)
     .filter((a) => a.archived_at === null)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    .sort((a, b) => b.issued_on.localeCompare(a.issued_on));
 
   return (
     <div className="space-y-8">
@@ -86,7 +86,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
           <table className="list">
             <thead>
               <tr>
-                <th>日時</th>
+                <th>出題日</th>
                 <th>宿題</th>
                 <th>生徒</th>
               </tr>
@@ -94,7 +94,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
             <tbody>
               {issued.map((a) => (
                 <tr key={a.id}>
-                  <td className="whitespace-nowrap">{formatDateTime(a.created_at)}</td>
+                  <td className="whitespace-nowrap">{formatDay(a.issued_on)}</td>
                   <td>
                     <Link className="link" href={`/assignments/${a.id}`}>
                       {a.title}

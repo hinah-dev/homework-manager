@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDate, formatDay } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { AssignmentActions } from "./assignment-actions";
 import { PdfDownloads } from "./pdf-downloads";
 import type { AssignmentRow } from "./queries";
@@ -43,7 +43,7 @@ export function AssignmentTable({
       <table className="list">
         <thead>
           <tr>
-            <th>作成日</th>
+            <th>出題日</th>
             <th>宿題</th>
             <th>{student ? "問題" : "生徒"}</th>
             <th>理解度</th>
@@ -55,7 +55,7 @@ export function AssignmentTable({
         <tbody>
           {assignments.map((a) => (
             <tr key={a.id}>
-              <td className="whitespace-nowrap">{formatDate(a.createdAt)}</td>
+              <td className="whitespace-nowrap">{formatDay(a.issuedOn)}</td>
               <td>
                 <Link className="link" href={`/assignments/${a.id}`}>
                   {a.title}
@@ -77,7 +77,7 @@ export function AssignmentTable({
                     compact
                     assignmentId={a.id}
                     studentName={(student ?? a.students[0]).name}
-                    issuedAt={a.createdAt}
+                    issuedOn={a.issuedOn}
                   />
                 ) : (
                   <Link className="link text-sm" href={`/assignments/${a.id}`}>

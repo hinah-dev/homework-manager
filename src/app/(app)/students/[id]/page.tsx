@@ -10,7 +10,7 @@ import { listCandidates, listUnits } from "@/features/problems/queries";
 import { CourseBadge, StudentTags } from "@/features/students/course";
 import { StudentActions } from "@/features/students/student-actions";
 import { StudentForm } from "@/features/students/student-form";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -91,7 +91,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               <summary className="cursor-pointer font-bold">
                 {a.title}
                 <span className="ml-3 text-sm font-normal text-neutral-600">
-                  {formatDate(a.createdAt)}
+                  {formatDay(a.issuedOn)}
                 </span>
               </summary>
               <ResultList assignment={a} student={self} />

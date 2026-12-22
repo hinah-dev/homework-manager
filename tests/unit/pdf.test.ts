@@ -11,7 +11,7 @@ const input: PdfInput = {
   dueOn: "2027-01-08",
   onePerPage: false,
   siteUrl: "https://example.com",
-  issuedOn: "2026-12-31T15:00:00Z",
+  issuedOn: "2027-01-01",
   cover: { ...DEFAULT_COVER, fullName: "教師 <花子>" },
   problems: [
     { title: "A", source: "", body: "$x^2$ を微分せよ。", solution: "$2x$" },
@@ -164,12 +164,10 @@ describe("PDF", () => {
     expect(Object.values(pdfs).map(countPages)).toEqual([2, 4, 5]);
   });
 
-  test("ファイル名は、日本時間の出題日と、使える文字だけにする", () => {
-    expect(pdfFileName("problems", "山田 太郎", "2026-12-21T15:30:00Z")).toBe(
+  test("ファイル名は、出題日と、使える文字だけにする", () => {
+    expect(pdfFileName("problems", "山田 太郎", "2026-12-22")).toBe(
       "宿題_山田 太郎_2026-12-22出題.pdf",
     );
-    expect(pdfFileName("solutions", "a/b", "2026-12-22T00:00:00Z")).toBe(
-      "宿題回答_a_b_2026-12-22出題.pdf",
-    );
+    expect(pdfFileName("solutions", "a/b", "2026-12-22")).toBe("宿題回答_a_b_2026-12-22出題.pdf");
   });
 });

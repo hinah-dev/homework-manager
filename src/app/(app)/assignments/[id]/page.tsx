@@ -6,7 +6,7 @@ import { AssignmentActions } from "@/features/assignments/assignment-actions";
 import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
-import { formatDateTime, formatDay } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -26,7 +26,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           {assignment.closed && <span className="badge">解説済み</span>}
         </div>
         <p>
-          作成 {formatDateTime(assignment.createdAt)}
+          出題日 {formatDay(assignment.issuedOn)}
           {assignment.dueOn && `　提出期限 ${formatDay(assignment.dueOn)}`}
         </p>
         {assignment.trashed && <p className="notice">この宿題はゴミ箱に入っています。</p>}
@@ -40,7 +40,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
         {assignment.students.map((s) => (
           <div key={s.id} className="space-y-1">
             {assignment.students.length > 1 && <p>{s.name}</p>}
-            <PdfDownloads assignmentId={id} studentName={s.name} issuedAt={assignment.createdAt} />
+            <PdfDownloads assignmentId={id} studentName={s.name} issuedOn={assignment.issuedOn} />
           </div>
         ))}
         <p className="hint">

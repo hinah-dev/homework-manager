@@ -14,7 +14,7 @@ import type { ProblemRow } from "@/features/problems/queries";
 import { CourseBadge, courseBorder } from "@/features/students/course";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated } from "@/lib/draft";
-import { formatDate } from "@/lib/format";
+import { formatDate, today } from "@/lib/format";
 import { saveAssignment } from "./actions";
 import { downloadPdfs } from "./pdf-downloads";
 
@@ -27,14 +27,14 @@ type Props = {
   issued: { studentId: string; problemId: string; lastIssuedAt: string }[];
   /** 直す宿題の番号。なければ新しく作る */
   editing?: string;
-  initial: { title: string | null; dueOn?: string; studentIds: string[]; problemIds: string[] };
+  initial: {
+    /** 出題日。null なら、作る日 */
+    issuedOn: string | null;
+    dueOn?: string;
+    studentIds: string[];
+    problemIds: string[];
+  };
 };
-
-/** 例: 宿題（12月22日出題） */
-function defaultTitle() {
-  const [, month, day] = formatDate(new Date().toISOString()).split("/").map(Number);
-  return `宿題（${month}月${day}日出題）`;
-}
 
 export function Composer(props: Props) {
   return useHydrated() ? <Form {...props} /> : <Loading />;
@@ -47,8 +47,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
   // 書きかけている間に消えた生徒や、ゴミ箱に移した問題は外す
   const studentIds = draft.value.studentIds.filter((id) => students.some((s) => s.id === id));
   const problemIds = draft.value.problemIds.filter((id) => problems.some((p) => p.id === id));
-  // 名前を付けていなければ、作る日の日付を使う
-  const title = draft.value.title ?? defaultTitle();
+  const issuedOn = draft.value.issuedOn ?? today();
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const [sort, setSort] = useState<Sort>({ key: "updatedAt", descending: true });
   const [hideIssued, setHideIssued] = useState(false);
@@ -89,7 +88,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
         setProgress(studentIds.length > 1 ? `（${i + 1}/${studentIds.length}人）` : "");
         const result = await saveAssignment(
           {
-            title,
+            issuedOn,
             dueOn: dueOn || null,
             studentId,
             problemIds,
@@ -111,8 +110,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
         }
         lastId = result.id;
         // 保存に失敗しても、次の画面から保存できる
-        const issuedAt = new Date().toISOString();
-        await downloadPdfs({ assignmentId: result.id, studentName, issuedAt }, [
+        await downloadPdfs({ assignmentId: result.id, studentName, issuedOn }, [
           "problems",
           "solutions",
         ]).catch(() => {});
@@ -227,13 +225,15 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
           {editing ? "確かめて保存する" : "確かめて作る"}
         </h2>
         <label className="block">
-          <span className="label">宿題名（PDFの表題になります）</span>
+          <span className="label">出題日</span>
           <input
             className="field"
-            value={title}
-            onChange={(e) => draft.update({ title: e.target.value })}
+            type="date"
+            value={issuedOn}
+            onChange={(e) => draft.update({ issuedOn: e.target.value })}
             required
           />
+          <span className="hint mt-1.5 block">PDFの名前と表題に入ります。</span>
         </label>
         <label className="block">
           <span className="label">提出期限（なくてもよい）</span>
@@ -325,7 +325,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
         )}
         <button
           className="btn btn-main w-full"
-          disabled={pending || !title.trim() || studentIds.length === 0 || problemIds.length === 0}
+          disabled={pending || !issuedOn || studentIds.length === 0 || problemIds.length === 0}
         >
           {pending && <Spinner />}
           {pending

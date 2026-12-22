@@ -168,6 +168,7 @@ export type Database = {
           created_at: string;
           due_on: string | null;
           id: string;
+          issued_on: string;
           title: string;
         };
         ComputedFields: never;
@@ -177,6 +178,7 @@ export type Database = {
           created_at?: string;
           due_on?: string | null;
           id?: string;
+          issued_on?: string;
           title: string;
         };
         Update: {
@@ -185,6 +187,7 @@ export type Database = {
           created_at?: string;
           due_on?: string | null;
           id?: string;
+          issued_on?: string;
           title?: string;
         };
         Relationships: [];
@@ -464,6 +467,18 @@ export type Database = {
         };
         Returns: undefined;
       };
+      create_dated_assignment: {
+        Args: {
+          p_due_on?: string;
+          p_id: string;
+          p_issued_on: string;
+          p_pdfs: Json;
+          p_problem_ids: string[];
+          p_student_ids: string[];
+          p_title: string;
+        };
+        Returns: undefined;
+      };
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
       delete_assignments: { Args: { p_ids: string[] }; Returns: string[] };
       delete_student: { Args: { p_id: string }; Returns: string[] };
@@ -473,6 +488,17 @@ export type Database = {
         Args: {
           p_due_on?: string;
           p_id: string;
+          p_pdfs: Json;
+          p_problem_ids: string[];
+          p_title: string;
+        };
+        Returns: string[];
+      };
+      update_dated_assignment: {
+        Args: {
+          p_due_on?: string;
+          p_id: string;
+          p_issued_on: string;
           p_pdfs: Json;
           p_problem_ids: string[];
           p_title: string;

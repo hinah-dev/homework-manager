@@ -6,7 +6,7 @@ import { Spinner } from "@/components/loading";
 import type { PdfKind } from "@/lib/pdf/document";
 import { pdfFileName } from "@/lib/pdf/file-name";
 
-type Target = { assignmentId: string; studentName: string; issuedAt: string };
+type Target = { assignmentId: string; studentName: string; issuedOn: string };
 
 /** 指定した種類のPDFを、1つずつファイルとして保存する */
 export async function downloadPdfs(target: Target, kinds: readonly PdfKind[]) {
@@ -23,7 +23,7 @@ export async function downloadPdfs(target: Target, kinds: readonly PdfKind[]) {
   for (const { kind, blob } of files) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = pdfFileName(kind, target.studentName, target.issuedAt);
+    link.download = pdfFileName(kind, target.studentName, target.issuedOn);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }

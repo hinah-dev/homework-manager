@@ -65,7 +65,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
           lastIssuedAt: i.last_issued_at ?? "",
         }))}
         initial={{
-          title: null,
+          issuedOn: null,
           studentIds: studentIds.filter((id) => active.has(id)),
           problemIds: source ? source.problems.map((p) => p.id).filter((id) => usable.has(id)) : [],
         }}
