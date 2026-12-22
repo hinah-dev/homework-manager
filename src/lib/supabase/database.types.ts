@@ -91,23 +91,26 @@ export type Database = {
         Row: {
           assignment_id: string;
           problem_id: string;
-          solved: boolean;
+          solved: boolean | null;
           student_id: string;
+          understanding: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
           assignment_id: string;
           problem_id: string;
-          solved: boolean;
+          solved?: boolean | null;
           student_id: string;
+          understanding: string;
           updated_at?: string;
         };
         Update: {
           assignment_id?: string;
           problem_id?: string;
-          solved?: boolean;
+          solved?: boolean | null;
           student_id?: string;
+          understanding?: string;
           updated_at?: string;
         };
         Relationships: [
@@ -331,6 +334,7 @@ export type Database = {
           contact_note: string | null;
           full_name: string;
           problem_notes: string | null;
+          question_note: string | null;
           solution_notes: string | null;
           user_id: string;
         };
@@ -339,6 +343,7 @@ export type Database = {
           contact_note?: string | null;
           full_name?: string;
           problem_notes?: string | null;
+          question_note?: string | null;
           solution_notes?: string | null;
           user_id: string;
         };
@@ -346,6 +351,7 @@ export type Database = {
           contact_note?: string | null;
           full_name?: string;
           problem_notes?: string | null;
+          question_note?: string | null;
           solution_notes?: string | null;
           user_id?: string;
         };
@@ -380,6 +386,34 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      visuals: {
+        Row: {
+          created_at: string;
+          html: string;
+          id: string;
+          published: boolean;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          html: string;
+          id?: string;
+          published?: boolean;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          html?: string;
+          id?: string;
+          published?: boolean;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {
@@ -422,6 +456,7 @@ export type Database = {
         Returns: undefined;
       };
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
+      published_visual: { Args: { p_id: string }; Returns: string | null };
       purge_problems: { Args: { p_ids: string[] }; Returns: undefined };
       save_problem: {
         Args: {

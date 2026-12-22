@@ -20,10 +20,12 @@ const SNIPPETS = [
 ] as const;
 
 export function MarkdownField({
+  id,
   label,
   value,
   onChange,
 }: {
+  id?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -94,6 +96,7 @@ export function MarkdownField({
       </div>
       <textarea
         ref={textarea}
+        id={id}
         aria-label={label}
         className="field min-h-56 flex-1 resize-y font-mono leading-relaxed"
         spellCheck={false}

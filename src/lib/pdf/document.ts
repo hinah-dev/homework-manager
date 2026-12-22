@@ -26,6 +26,8 @@ export type PdfInput = {
   /** 作った日時 */
   issuedOn: string;
   onePerPage: boolean;
+  /** 動かせる図のリンクに使う、このサイトのアドレス */
+  siteUrl: string;
 };
 
 /** 用紙の幅から左右の余白を引いた、本文の幅 (160mm) */
@@ -64,7 +66,7 @@ body { margin: 0; color: #000; font: 10.5pt/1.95 "Noto Serif JP"; text-align: ju
 .cover .who :is(th, td) { padding: 2mm 4mm; border: .25mm solid #000; text-align: left; font-weight: 400; }
 .cover .who th { width: 32mm; text-align: center; }
 .cover h2 { margin: 10mm 0 2mm; }
-.cover .contact { margin: 12mm 0 0; padding: 2.5mm 4mm; border: .5mm solid #000; font: 700 10.5pt/1.7 "Noto Sans JP"; }
+.cover .box { margin: 12mm 0 0; padding: 2.5mm 4mm; border: .5mm solid #000; font: 700 10.5pt/1.7 "Noto Sans JP"; }
 .cover .notes { margin: 0; padding-left: 1.6em; list-style: decimal; }
 .cover .notes li { padding-left: .4em; }
 .cover .copyright { margin: 8mm 0 0; text-align: center; font-size: 9pt; }
@@ -91,6 +93,7 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
         const html = renderMarkdown(p[field], {
           solution: field === "solution",
           imageBase: `${ASSET_ORIGIN}/images/`,
+          siteUrl: input.siteUrl,
         });
         if (hasContentError(html)) {
           throw new ContentError(
@@ -114,18 +117,23 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
 </header>`;
   const owner = input.cover.fullName.trim();
   const cover = (suffix: string) => {
-    const hasSource = input.problems.some((p) => p.source);
     const notes = [
-      copyrightNote(owner, hasSource),
+      copyrightNote(owner),
       ...noteLines(kind === "solutions" ? input.cover.solutionNotes : input.cover.problemNotes),
     ];
-    const contact = kind === "problems" ? withCommas(input.cover.contactNote.trim()) : "";
+    // 宿題には連絡のお願い、解答には質問のお願いを、枠で囲んで載せる
+    const boxed = {
+      problems: input.cover.contactNote,
+      solutions: input.cover.questionNote,
+      both: "",
+    }[kind];
+    const box = withCommas(boxed.trim());
     const year = new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" });
     return `<div class="cover">
 <h1>${escapeHtml(input.title)}${suffix}</h1>
 <table class="who"><tr><th>氏名</th><td>${escapeHtml(input.studentName)}</td></tr>
 ${input.dueOn ? `<tr><th>提出期限</th><td>${formatDate(input.dueOn)}</td></tr>` : ""}</table>
-${contact ? `<p class="contact">${escapeHtml(contact)}</p>` : ""}
+${box ? `<p class="box">${escapeHtml(box)}</p>` : ""}
 <h2>注意事項</h2><ol class="notes">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ol>
 ${owner ? `<p class="copyright">© ${year.format(new Date(input.issuedOn))} ${escapeHtml(owner)}</p>` : ""}
 </div>`;

@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { sourceLabel } from "@/features/problems/source";
 import { getCover } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
 import { generatePdfs } from "@/lib/pdf/generate";
 import { createClient } from "@/lib/supabase/server";
+import type { Understanding } from "./understanding";
 
 export type AssignmentInput = {
   title: string;
@@ -55,6 +57,7 @@ export async function createAssignment(
         cover,
         issuedOn: new Date().toISOString(),
         onePerPage: input.onePerPage,
+        siteUrl: (await headers()).get("origin") ?? "",
         problems: ordered.map((p) => ({
           title: p.title,
           source: sourceLabel({
@@ -101,24 +104,24 @@ export async function createAssignment(
   return { id };
 }
 
-/** 解けたかどうかを記録する。solved が null なら未入力に戻す */
+/** 生徒がどのくらい分かったかを記録する。understanding が null なら未入力に戻す */
 export async function saveResult({
   assignmentId,
   studentId,
   problemId,
-  solved,
+  understanding,
 }: {
   assignmentId: string;
   studentId: string;
   problemId: string;
-  solved: boolean | null;
+  understanding: Understanding | null;
 }): Promise<{ error: string } | null> {
   const results = (await createClient()).from("assignment_results");
   const key = { assignment_id: assignmentId, student_id: studentId, problem_id: problemId };
   const { error } =
-    solved === null
+    understanding === null
       ? await results.delete().match(key)
-      : await results.upsert({ ...key, solved, updated_at: new Date().toISOString() });
+      : await results.upsert({ ...key, understanding, updated_at: new Date().toISOString() });
   if (error) {
     console.error("saveResult", error);
     return { error: "保存できませんでした。もう一度押してください。" };

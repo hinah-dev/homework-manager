@@ -68,7 +68,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       </section>
       {issued.length > 0 && (
         <section className="card space-y-4">
-          <h2 className="card-title">解けたかどうか</h2>
+          <h2 className="card-title">問題ごとの理解度</h2>
           <p className="hint">押すとすぐに保存します。もう一度押すと、未入力に戻ります。</p>
           {issued.map((a, i) => (
             <details key={a.id} open={i === 0} className="rounded border border-line px-4 py-3">

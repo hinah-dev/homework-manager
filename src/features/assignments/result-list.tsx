@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { saveResult } from "./actions";
 import type { AssignmentRow } from "./queries";
+import { UNDERSTANDING, UNDERSTANDING_KEYS, type Understanding } from "./understanding";
 
 /** 1人の生徒の、1つの宿題の結果。押すとすぐに保存し、選んである方をもう一度押すと未入力に戻す */
 export function ResultList({
@@ -24,17 +25,17 @@ export function ResultList({
             </Link>
           </span>
           <ResultButtons
-            label={`${student.name}さんの第${i + 1}問の結果`}
-            solved={
+            label={`${student.name}さんの第${i + 1}問の理解度`}
+            value={
               assignment.results.find((r) => r.studentId === student.id && r.problemId === p.id)
-                ?.solved ?? null
+                ?.understanding ?? null
             }
-            save={(solved) =>
+            save={(understanding) =>
               saveResult({
                 assignmentId: assignment.id,
                 studentId: student.id,
                 problemId: p.id,
-                solved,
+                understanding,
               })
             }
           />
@@ -46,19 +47,19 @@ export function ResultList({
 
 function ResultButtons({
   label,
-  solved,
+  value,
   save,
 }: {
   label: string;
-  solved: boolean | null;
-  save: (solved: boolean | null) => Promise<{ error: string } | null>;
+  value: Understanding | null;
+  save: (value: Understanding | null) => Promise<{ error: string } | null>;
 }) {
-  const [shown, show] = useOptimistic(solved);
+  const [shown, show] = useOptimistic(value);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function choose(value: boolean) {
-    const next = shown === value ? null : value;
+  function choose(key: Understanding) {
+    const next = shown === key ? null : key;
     setError(null);
     startTransition(async () => {
       show(next);
@@ -74,16 +75,16 @@ function ResultButtons({
           {error}
         </span>
       )}
-      {[true, false].map((value) => (
+      {UNDERSTANDING_KEYS.map((key) => (
         <button
-          key={String(value)}
+          key={key}
           type="button"
-          className={`chip ${value ? "" : "chip-unsolved"}`}
-          aria-pressed={shown === value}
+          className={`chip ${UNDERSTANDING[key].chip}`}
+          aria-pressed={shown === key}
           disabled={pending}
-          onClick={() => choose(value)}
+          onClick={() => choose(key)}
         >
-          {value ? "解けた" : "解けていない"}
+          {UNDERSTANDING[key].label}
         </button>
       ))}
     </div>

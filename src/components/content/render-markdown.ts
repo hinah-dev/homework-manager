@@ -6,12 +6,16 @@ import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 import { rehypeFigures } from "./figure";
+import { qrCode } from "./qr";
 import { LIST_OFFSET, normalizeOutline } from "./outline";
 
 /** 本文中で画像を指す記法。`![図1](img:ファイル名)` */
 export const IMAGE_SCHEME = "img:";
+/** 解答から開く、動かせる図。`[動かせる図：題名](visual:番号)` */
+export const VISUAL_SCHEME = "visual:";
+const VISUAL_LINK = /^visual:([0-9a-f-]{36})$/;
 export const IMAGE_NAME = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 
 const katexOptions = {
@@ -57,8 +61,8 @@ function normalizeFigures(markdown: string) {
   );
 }
 
-/** 画像は登録済みのものだけ、リンクは http(s) だけを通す */
-function rehypeSafeUrls(options: { imageBase: string }) {
+/** 画像は登録済みのものだけ、リンクは http(s) と動かせる図だけを通す */
+function rehypeSafeUrls(options: { imageBase: string; siteUrl: string }) {
   return (tree: Root) => {
     visit(tree, "element", (node: Element) => {
       if (node.tagName === "img") {
@@ -71,6 +75,25 @@ function rehypeSafeUrls(options: { imageBase: string }) {
           node.properties = { className: ["content-error"] };
           node.children = [{ type: "text", value: "［画像が見つかりません］" }];
         }
+      }
+      const visual = node.tagName === "a" && VISUAL_LINK.exec(String(node.properties.href ?? ""));
+      if (visual) {
+        const url = `${options.siteUrl}/v/${visual[1]}`;
+        node.properties = { className: ["visual"], href: url, target: "_blank", rel: ["noopener"] };
+        node.children = [
+          qrCode(url),
+          {
+            type: "element",
+            tagName: "span",
+            properties: {},
+            children: [
+              { type: "element", tagName: "b", properties: {}, children: node.children },
+              { type: "element", tagName: "br", properties: {}, children: [] },
+              { type: "text", value: "QRコードを読み取るか，ここを押すと開きます。" },
+            ],
+          },
+        ];
+        return SKIP;
       }
       if (node.tagName === "a" && !/^https?:\/\//.test(String(node.properties.href ?? ""))) {
         delete node.properties.href;
@@ -127,7 +150,7 @@ function rehypeGlueMath() {
  */
 export function renderMarkdown(
   markdown: string,
-  { solution = false, imageBase = "/api/images/" } = {},
+  { solution = false, imageBase = "/api/images/", siteUrl = "" } = {},
 ): string {
   return String(
     unified()
@@ -137,7 +160,7 @@ export function renderMarkdown(
       .use(remarkRehype)
       .use(rehypeListKinds)
       .use(rehypeFigures)
-      .use(rehypeSafeUrls, { imageBase })
+      .use(rehypeSafeUrls, { imageBase, siteUrl })
       .use(rehypeKatex, katexOptions)
       .use(rehypeGlueMath)
       .use(rehypeStringify)

@@ -6,6 +6,8 @@ import { Content } from "@/components/content/content";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
 import { saveProblem, type ProblemInput } from "./actions";
+import { insertBlock } from "@/features/visuals/link";
+import { VisualPanel } from "@/features/visuals/visual-panel";
 import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
 import { MarkdownField } from "./markdown-field";
@@ -13,6 +15,8 @@ import { newDraftKey, newProblemUrl } from "./new-draft";
 import { sourceLabel } from "./source";
 import { TagField } from "./tag-field";
 import { TrashButton } from "./trash-button";
+
+const SOLUTION_FIELD = "solution-field";
 
 const EMPTY: ProblemInput = {
   subject: "",
@@ -230,6 +234,15 @@ function Editor({
           value={input.solution}
           onChange={(solution) => set({ solution })}
         />
+        <VisualPanel
+          body={input.body}
+          solution={input.solution}
+          onInsert={(link) => {
+            // カーソルを置いたことがなければ、解答の最後に入れる
+            const field = document.getElementById(SOLUTION_FIELD) as HTMLTextAreaElement | null;
+            set({ solution: insertBlock(input.solution, link, field?.selectionEnd || null) });
+          }}
+        />
 
         <div
           className={`sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t px-4 py-3 sm:mx-0 sm:rounded-t-lg sm:border-x ${
@@ -365,7 +378,12 @@ function ContentCard({
         <p className="hint">{hint}</p>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <MarkdownField label={label} value={value} onChange={onChange} />
+        <MarkdownField
+          id={solution ? SOLUTION_FIELD : undefined}
+          label={label}
+          value={value}
+          onChange={onChange}
+        />
         <div role="group" aria-label={`${label}のプレビュー`} className="flex min-w-0 flex-col">
           <p className="mb-2 flex min-h-8 items-center text-sm font-bold">プリントでの見え方</p>
           <div className="min-h-56 flex-1 rounded border border-line p-5">

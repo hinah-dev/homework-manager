@@ -24,6 +24,7 @@ export async function saveCover(_: State, form: FormData): Promise<State> {
       problem_notes: changed("problemNotes"),
       solution_notes: changed("solutionNotes"),
       contact_note: changed("contactNote"),
+      question_note: changed("questionNote"),
     })
     .eq("user_id", auth.user.id)
     .select("user_id");

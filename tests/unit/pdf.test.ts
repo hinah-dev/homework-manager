@@ -10,6 +10,7 @@ const input: PdfInput = {
   studentName: "山田 <太郎>",
   dueOn: "2027-01-08",
   onePerPage: false,
+  siteUrl: "https://example.com",
   issuedOn: "2026-12-31T15:00:00Z",
   cover: { ...DEFAULT_COVER, fullName: "教師 <花子>" },
   problems: [
@@ -54,7 +55,8 @@ describe("PDF", () => {
     expect(problems).toContain("© 2027 教師 &lt;花子&gt;");
     // 解答を渡した後なので、連絡のお願いは要らない
     expect(cover("solutions")).not.toContain(DEFAULT_COVER.contactNote);
-    expect(cover("solutions")).toContain("授業で聞いてください");
+    expect(cover("solutions")).toContain(`<p class="box">${DEFAULT_COVER.questionNote}</p>`);
+    expect(problems).not.toContain(DEFAULT_COVER.questionNote);
     expect(buildPdfHtml("both", input).match(/class="cover"/g)).toHaveLength(1);
     const unnamed = { ...input, cover: { ...DEFAULT_COVER, fullName: "" } };
     expect(cover("problems", unnamed)).toContain("著作権で保護されています");
@@ -65,14 +67,12 @@ describe("PDF", () => {
     expect(cover("problems", { ...input, dueOn: null })).not.toContain("提出期限");
   });
 
-  test("参考元を解答だけに載せ、著作権の文で元の問題を除く", () => {
+  test("参考元を解答だけに載せる", () => {
     const problems = [{ ...input.problems[0], source: "東大 2026年 参考" }, input.problems[1]];
     const solutions = buildPdfHtml("solutions", { ...input, problems });
     expect(solutions).toContain('第1問<span class="source">（東大 2026年 参考）</span></h2>');
     expect(solutions).toContain("第2問</h2>");
-    expect(solutions).toContain("もとになった問題は除きます");
     expect(buildPdfHtml("problems", { ...input, problems })).not.toContain("東大");
-    expect(buildPdfHtml("solutions", input)).not.toContain("もとになった問題");
   });
 
   test("数式に誤りがあれば、どの問題かを知らせる", () => {

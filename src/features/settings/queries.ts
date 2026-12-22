@@ -6,7 +6,7 @@ import type { Supabase } from "@/lib/supabase/server";
 export async function getCover(supabase: Supabase): Promise<Cover> {
   const { data, error } = await supabase
     .from("teachers")
-    .select("full_name, problem_notes, solution_notes, contact_note")
+    .select("full_name, problem_notes, solution_notes, contact_note, question_note")
     .single();
   if (error) throw error;
   return {
@@ -14,5 +14,6 @@ export async function getCover(supabase: Supabase): Promise<Cover> {
     problemNotes: data.problem_notes ?? DEFAULT_COVER.problemNotes,
     solutionNotes: data.solution_notes ?? DEFAULT_COVER.solutionNotes,
     contactNote: data.contact_note ?? DEFAULT_COVER.contactNote,
+    questionNote: data.question_note ?? DEFAULT_COVER.questionNote,
   };
 }

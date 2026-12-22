@@ -42,7 +42,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
             <Link className="link" href={`/students/${s.id}`}>
               {s.name}
             </Link>
-            さんの結果
+            さんの理解度
           </h2>
           <p className="hint">押すとすぐに保存します。もう一度押すと、未入力に戻ります。</p>
           <ResultList assignment={assignment} student={s} />

@@ -7,12 +7,12 @@ import {
   buildPrompt,
   buildSimilarPrompt,
   buildSolutionPrompt,
+  EXTRA_KEY,
   parseAiOutput,
   THEORY_FIRST,
 } from "./ai-import";
 
 const CLOSED_KEY = "ai-panel-closed";
-const EXTRA_KEY = "ai-extra";
 
 export function AiPanel({
   units,

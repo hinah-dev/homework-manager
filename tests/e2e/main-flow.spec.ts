@@ -114,21 +114,23 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   // 結果を後から入れる。押し直すと未入力に戻り、生徒の画面にも出る
   const result = (n: number, name: string) =>
     page
-      .getByRole("group", { name: `${student}さんの第${n}問の結果` })
+      .getByRole("group", { name: `${student}さんの第${n}問の理解度` })
       .getByRole("button", { name, exact: true });
-  await result(1, "解けた").click();
-  await expect(result(1, "解けた")).toBeEnabled();
-  await result(2, "解けた").click();
-  await expect(result(2, "解けた")).toBeEnabled();
-  await result(2, "解けた").click();
-  await expect(result(2, "解けた")).toBeEnabled();
+  await result(1, "方針がわかった").click();
+  await expect(result(1, "方針がわかった")).toBeEnabled();
+  await result(2, "方針がわかった").click();
+  await expect(result(2, "方針がわかった")).toBeEnabled();
+  await result(2, "方針がわかった").click();
+  await expect(result(2, "方針がわかった")).toBeEnabled();
   await page.reload();
-  await expect(result(1, "解けた")).toHaveAttribute("aria-pressed", "true");
-  await expect(result(2, "解けた")).toHaveAttribute("aria-pressed", "false");
+  await expect(result(1, "方針がわかった")).toHaveAttribute("aria-pressed", "true");
+  await expect(result(2, "方針がわかった")).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("main").getByRole("link", { name: student }).click();
-  await expect(page.getByRole("cell", { name: "1/2問 解けた（未入力1）" })).toBeVisible();
-  await result(2, "解けていない").click();
-  await expect(page.getByRole("cell", { name: "1/2問 解けた", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "方針がわかった 1問 未入力 1問" })).toBeVisible();
+  await result(2, "まったくわからなかった").click();
+  await expect(
+    page.getByRole("cell", { name: "方針がわかった 1問 まったくわからなかった 1問" }),
+  ).toBeVisible();
   await page
     .getByRole("row")
     .getByRole("link", { name: `第1回 ${tag}` })
@@ -281,6 +283,14 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await row("類題").getByRole("button", { name: "下書きを破棄" }).click();
   await expect(row("類題")).toHaveCount(0);
 
+  // 絞り込んだ問題だけを、AI用にコピーする
+  await page.getByLabel("キーワード").fill(`元 ${tag}`);
+  await page.getByRole("button", { name: "この1問と違う型の問題をAIで作る" }).click();
+  await expect(page.getByText("1問の内容と難易度を入れた")).toBeVisible();
+  const variety = await page.evaluate(() => navigator.clipboard.readText());
+  expect(variety).toContain("$x^2=1$ を解け。");
+  expect(variety).toContain(`指示 ${tag}`);
+
   // 編集の破棄
   await row("元").getByRole("link").click();
   await page.getByLabel("題名").fill("書きかけ");
@@ -361,4 +371,44 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
   await expect(page.getByRole("listitem").filter({ hasText: `参考 ${tag}` })).toContainText(
     "東大 2026年 改",
   );
+});
+
+test("動かせる図を公開し、ログインしていない人がリンクから開く", async ({ page, browser }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  await login(page, true);
+  await addProblem(page, `図 ${tag}`, "$y=ax$ のグラフをかけ。", "傾きを見る。");
+  await page.getByText("解答に動かせる図（3Dなど）を付ける").click();
+  const html = `<!doctype html><html><head><title>傾き ${tag}</title></head><body>
+<input type="range" min="0" max="9" value="1" aria-label="a"><output>1</output><p id="cookie"></p>
+<script>
+const range = document.querySelector("input");
+range.oninput = () => (document.querySelector("output").value = range.value);
+try { document.cookie; } catch { document.querySelector("#cookie").textContent = "Cookieは読めない"; }
+</script></body></html>`;
+  await page.getByLabel("図のHTML").fill(`できました。\n\`\`\`html\n${html}\n\`\`\``);
+  await expect(page.getByLabel("図の名前")).toHaveValue(`傾き ${tag}`);
+  const preview = page.frameLocator('iframe[title="動かせる図のプレビュー"]');
+  await preview.getByLabel("a").fill("5");
+  await expect(preview.locator("output")).toHaveText("5");
+  await page.getByRole("button", { name: "公開して解答に入れる" }).click();
+  await expect(page.getByText("解答にリンクを入れました")).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText("保存しました。")).toBeVisible();
+  await page.reload();
+  const link = page.getByRole("group", { name: "解答のプレビュー" }).getByRole("link");
+  await expect(link).toContainText(`動かせる図：傾き ${tag}`);
+  const url = (await link.getAttribute("href"))!;
+
+  const student = await (await browser.newContext()).newPage();
+  await student.goto(url);
+  await student.getByLabel("a").fill("7");
+  await expect(student.locator("output")).toHaveText("7");
+  // ログイン中の教師が開いても、図のスクリプトはCookieを読めない
+  await page.goto(url);
+  await expect(page.getByText("Cookieは読めない")).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole("button", { name: "公開をやめる" }).click();
+  await expect(page.getByText("公開していません")).toBeVisible();
+  expect((await student.reload())!.status()).toBe(404);
 });

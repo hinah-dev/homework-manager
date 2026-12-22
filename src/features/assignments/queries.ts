@@ -1,4 +1,5 @@
 import "server-only";
+import type { Understanding } from "./understanding";
 import { fetchAll, type Supabase } from "@/lib/supabase/server";
 
 export type AssignmentRow = {
@@ -9,11 +10,11 @@ export type AssignmentRow = {
   students: { id: string; name: string }[];
   problems: { id: string; title: string }[];
   /** 入力した分だけ */
-  results: { studentId: string; problemId: string; solved: boolean }[];
+  results: { studentId: string; problemId: string; understanding: Understanding }[];
 };
 
 const COLUMNS = `id, title, due_on, created_at,
-  assignment_students (students (id, display_name), assignment_results (problem_id, solved)),
+  assignment_students (students (id, display_name), assignment_results (problem_id, understanding)),
   assignment_problems (position, problems (id, title))` as const;
 
 /** 新しい順の全宿題 */
@@ -46,7 +47,7 @@ function toRow(row: {
   created_at: string;
   assignment_students: {
     students: { id: string; display_name: string };
-    assignment_results: { problem_id: string; solved: boolean }[];
+    assignment_results: { problem_id: string; understanding: string }[];
   }[];
   assignment_problems: { position: number; problems: { id: string; title: string } }[];
 }): AssignmentRow {
@@ -66,7 +67,7 @@ function toRow(row: {
       s.assignment_results.map((r) => ({
         studentId: s.students.id,
         problemId: r.problem_id,
-        solved: r.solved,
+        understanding: r.understanding as Understanding,
       })),
     ),
   };

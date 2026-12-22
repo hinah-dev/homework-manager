@@ -22,4 +22,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/|icon.svg|apple-icon.png).*)"] };
+// 動かせる図 (/v/) は、ログインしていない生徒も開く
+export const config = { matcher: ["/((?!_next/|v/|icon.svg|apple-icon.png).*)"] };

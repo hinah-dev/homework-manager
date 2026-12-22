@@ -14,6 +14,7 @@ const TABLES = [
   "assignment_students",
   "assignment_pdfs",
   "assignment_results",
+  "visuals",
   "issued_problems",
 ] as const;
 
@@ -269,18 +270,35 @@ test("出した問題にだけ結果を付けられ、後から直して消せ�
   const results = () => teacher.from("assignment_results");
   const key = { assignment_id: assignment, student_id: student, problem_id: problems[0] };
   await results()
-    .upsert({ ...key, solved: false })
+    .upsert({ ...key, understanding: "none" })
     .throwOnError();
   await results()
-    .upsert({ ...key, solved: true })
+    .upsert({ ...key, understanding: "partial" })
     .throwOnError();
-  const { data } = await results().select("solved").match(key);
-  expect(data).toEqual([{ solved: true }]);
+  const { data } = await results().select("understanding").match(key);
+  expect(data).toEqual([{ understanding: "partial" }]);
   const other = await saveProblem("出していない");
-  const { error } = await results().insert({ ...key, problem_id: other, solved: true });
+  const { error } = await results().insert({ ...key, problem_id: other, understanding: "clear" });
   expect(error?.code).toBe("23503");
-  const denied = await outsider.from("assignment_results").insert({ ...key, solved: true });
+  const denied = await outsider
+    .from("assignment_results")
+    .insert({ ...key, understanding: "partial" });
   expect(denied.error).not.toBeNull();
   await results().delete().match(key).throwOnError();
-  expect((await results().select("solved").match(key)).data).toEqual([]);
+  expect((await results().select("understanding").match(key)).data).toEqual([]);
+});
+
+test("公開中の図だけを、番号を知っている人がログインせずに読める", async () => {
+  const { data } = await teacher
+    .from("visuals")
+    .insert({ title: "円", html: "<p>図</p>" })
+    .select("id")
+    .single()
+    .throwOnError();
+  const read = async () => (await anonymous().rpc("published_visual", { p_id: data.id })).data;
+  expect(await read()).toBe("<p>図</p>");
+  const attack = await outsider.from("visuals").update({ html: "x" }).eq("id", data.id).select();
+  expect(attack.data ?? []).toEqual([]);
+  await teacher.from("visuals").update({ published: false }).eq("id", data.id).throwOnError();
+  expect(await read()).toBeNull();
 });

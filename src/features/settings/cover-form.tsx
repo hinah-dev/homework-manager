@@ -30,6 +30,10 @@ export function CoverForm({ cover }: { cover: Cover }) {
         <textarea {...field("contactNote")} rows={2} />
       </label>
       <label className="block">
+        <span className="label">質問のお願い（解答の表紙に、枠で囲んで載ります）</span>
+        <textarea {...field("questionNote")} rows={2} />
+      </label>
+      <label className="block">
         <span className="label">宿題の注意事項（1行に1つ。著作権の文の後に載ります）</span>
         <textarea {...field("problemNotes")} rows={5} />
       </label>

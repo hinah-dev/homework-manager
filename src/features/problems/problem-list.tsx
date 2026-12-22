@@ -6,7 +6,8 @@ import { Icon } from "@/components/icon";
 import { draftKeys, readDraft, removeDraft, useHydrated } from "@/lib/draft";
 import { formatDateTime } from "@/lib/format";
 import type { ProblemInput } from "./actions";
-import { EMPTY_FILTER, filterProblems } from "./filter";
+import { buildVarietyPrompt, EXTRA_KEY } from "./ai-import";
+import { EMPTY_FILTER, filterProblems, unique } from "./filter";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
 import { ProblemBadges } from "./problem-badges";
@@ -22,12 +23,34 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const [sort, setSort] = useState<Sort>({ key: "updatedAt", descending: true });
   const [showTrash, setShowTrash] = useState(false);
+  const [copied, setCopied] = useState<{ error: boolean; text: string } | null>(null);
   const [, refresh] = useState(0);
   const drafts = useHydrated() ? draftKeys() : [];
   const newDrafts = drafts.flatMap((key) => newDraftName(key) ?? []);
   const trash = problems.filter((p) => p.trashed);
   const visible = problems.filter((p) => p.trashed === showTrash);
   const rows = sortProblems(filterProblems(visible, filter), sort);
+
+  /** 絞り込んで見えている問題だけを、並んでいる順に入れる */
+  function copyForAi() {
+    const prompt = buildVarietyPrompt(rows, {
+      units: problems,
+      tags: unique(problems.flatMap((p) => p.tags)),
+      extra: localStorage.getItem(EXTRA_KEY) ?? "",
+    });
+    navigator.clipboard.writeText(prompt).then(
+      () =>
+        setCopied({
+          error: false,
+          text: `${rows.length}問の内容と難易度を入れたプロンプトをコピーしました。AIへ送ると、これらと違う型の問題を1問ずつ作ります。返ってきた文は「新しい問題」で取り込んでください。`,
+        }),
+      () =>
+        setCopied({
+          error: true,
+          text: "コピーできませんでした。ブラウザの設定で、クリップボードの使用を許可してください。",
+        }),
+    );
+  }
 
   function discard(key: string) {
     if (!confirm(DISCARD_WARNING)) return;
@@ -48,6 +71,12 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
         <span className="mr-auto">
           <SortFields value={sort} onChange={setSort} />
         </span>
+        {!showTrash && rows.length > 0 && (
+          <button type="button" className="btn btn-small" onClick={copyForAi}>
+            <Icon name="copy" />
+            この{rows.length}問と違う型の問題をAIで作る
+          </button>
+        )}
         {showTrash && <PurgeButton ids={trash.map((p) => p.id)} />}
         <button
           type="button"
@@ -61,6 +90,11 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
           {showTrash ? "問題の一覧へ戻る" : `ゴミ箱を見る（${trash.length}）`}
         </button>
       </div>
+      {copied && (
+        <p role="status" className={copied.error ? "text-red-700" : "text-accent"}>
+          {copied.text}
+        </p>
+      )}
       {rows.length === 0 && (showTrash || newDrafts.length === 0) && (
         <p className="card">
           {showTrash

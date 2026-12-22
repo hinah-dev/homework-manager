@@ -42,6 +42,9 @@ const OUTPUT_FORMAT = `全体を1つのコードブロックに入れ、コー�
 解答と解説
 \`\`\``;
 
+/** 自由に書いた指示を端末に残すときの名前 */
+export const EXTRA_KEY = "ai-extra";
+
 /** 自由に書いた指示。ほかの指示と食い違うときは、こちらに従ってもらう */
 const extraSection = (extra = "") =>
   extra.trim()
@@ -53,7 +56,11 @@ ${extra.trim()}
     : "";
 
 /** 登録した画像は AI からは見えないので、図があることだけを伝える */
-const withoutImages = (text: string) => text.replace(/!\[[^\]]*\]\(img:[^)]*\)/g, "（図）").trim();
+export const withoutImages = (text: string) =>
+  text
+    .replace(/!\[[^\]]*\]\(img:[^)]*\)/g, "（図）")
+    .replace(/\[[^\]]*\]\(visual:[^)]*\)/g, "")
+    .trim();
 
 /** 自由な指示の例。基礎の理論から説明する解説 */
 export const THEORY_FIRST = `【解答】は、問題の解き方だけでなく、基礎の理論を理解できるように書く。
@@ -162,6 +169,51 @@ ${extraSection(known.extra)}
 # 元の問題（科目: ${subject}、単元: ${unit}${difficulty ? `、難易度: ${difficulty}` : ""}）
 ${withoutImages(body)}
 ${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
+}
+
+type Existing = Pick<
+  ProblemInput,
+  "title" | "subject" | "unit" | "difficulty" | "tags" | "body"
+> & {
+  number: number;
+};
+
+/** 今ある問題を渡し、それらと型の違う問題を作ってもらう指示文 */
+export function buildVarietyPrompt(problems: Existing[], known: Known): string {
+  return `下の「今ある問題」${problems.length}問を読み、これらと違う型の新しい問題を1問作り、解答も付けて、下の形式で出力してください。
+
+# 新しい問題の作り方
+- 初めに、今ある問題の題材、問い方、解法を整理し、まだ扱っていない型を選ぶ。整理した内容は出力しない。
+- 今ある問題の数値や関数を変えただけの問題にしない。
+- 科目と、大きな分野は今ある問題に合わせる。その中で、題材、問い方（計算、証明、図示、応用など）、使う定理のどれかを変える。
+- 難易度の数字は、今ある問題の難易度と内容を基準にして付ける。難易度の指定がなければ、今ある問題に少ない難易度を選ぶ。
+- 答えがきれいな形になる数値を選び、解けることを確かめる。
+- この後「次」と送られたら、今ある問題とも、それまでに作った問題とも違う型の問題を、同じ形式で1問作る。
+
+# 出力の形式
+${OUTPUT_FORMAT}
+
+${knownSection(known)}
+
+# 問題文と解答の書き方
+${WRITING_RULES}
+- 問題文に図が必要なときは、SVGで描く。
+
+# 解答
+${SOLUTION_RULES}
+
+# 図の書き方
+${FIGURE_RULES}
+${extraSection(known.extra)}
+# 今ある問題
+${problems
+  .map(
+    (p) => `## No.${p.number} ${p.title}
+科目: ${p.subject}、単元: ${p.unit}、難易度: ${p.difficulty ?? "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}
+${withoutImages(p.body)}`,
+  )
+  .join("\n\n")}
+`;
 }
 
 const FIELDS = {

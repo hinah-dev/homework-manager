@@ -133,3 +133,12 @@ describe("図", () => {
     expect(hasContentError(draw(""))).toBe(true);
   });
 });
+
+test("動かせる図を、QRコード付きのリンクにする", () => {
+  const id = "0b6f1c1e-3c55-4a7e-9d50-3f5e0c1f2a3b";
+  const html = renderMarkdown(`[動かせる図：円](visual:${id})`, { siteUrl: "https://example.com" });
+  expect(html).toContain(`href="https://example.com/v/${id}"`);
+  expect(html).toMatch(/<svg viewBox="-2 -2 \d+ \d+"[^>]*><path d="M0 0/);
+  expect(html).toContain("<b>動かせる図：円</b>");
+  expect(renderMarkdown("[x](visual:abc)")).not.toContain("href");
+});
