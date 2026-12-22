@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Content } from "@/components/content/content";
 import { EMPTY_FILTER, filterProblems } from "@/features/problems/filter";
+import { Icon } from "@/components/icon";
 import { FilterFields } from "@/features/problems/filter-fields";
+import { ProblemBadges } from "@/features/problems/problem-badges";
 import type { ProblemRow } from "@/features/problems/queries";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated } from "@/lib/draft";
@@ -42,6 +45,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
   const [filter, setFilter] = useState(EMPTY_FILTER);
   const [hideIssued, setHideIssued] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState("");
   const [pending, startTransition] = useTransition();
   const setStudentIds = (studentIds: string[]) => draft.update({ studentIds });
   const setProblemIds = (problemIds: string[]) => draft.update({ problemIds });
@@ -70,42 +74,67 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
   function submit() {
     setError(null);
     startTransition(async () => {
-      const result = await createAssignment({
-        title,
-        dueOn: dueOn || null,
-        studentIds,
-        problemIds,
-        onePerPage,
-      }).catch(() => ({
-        error:
-          "通信が途切れました。履歴に課題ができていないか確認してから、もう一度試してください。",
-      }));
-      if ("error" in result) return setError(result.error);
-      draft.discard();
-      // 生徒が1人なら、そのまま2つのファイルを保存する。失敗しても次の画面から保存できる
-      if (studentIds.length === 1) {
-        const studentName = students.find((s) => s.id === studentIds[0])!.name;
+      let lastId = "";
+      // 氏名を入れるので、生徒ごとに作る
+      for (const [i, studentId] of studentIds.entries()) {
+        const studentName = students.find((s) => s.id === studentId)!.name;
+        setProgress(studentIds.length > 1 ? `（${i + 1}/${studentIds.length}人）` : "");
+        const result = await createAssignment({
+          title,
+          dueOn: dueOn || null,
+          studentId,
+          problemIds,
+          onePerPage,
+        }).catch(() => ({
+          error:
+            "通信が途切れました。履歴に課題ができていないか確認してから、もう一度試してください。",
+        }));
+        if ("error" in result) {
+          // 作り終えた生徒を外し、もう一度押せば残りだけ作れるようにする
+          if (i > 0) setStudentIds(studentIds.slice(i));
+          return setError(
+            i > 0
+              ? `${studentName}さんより前の${i}人分は作りました。${result.error}`
+              : result.error,
+          );
+        }
+        lastId = result.id;
+        // 保存に失敗しても、次の画面から保存できる
         const issuedAt = new Date().toISOString();
         await downloadPdfs({ assignmentId: result.id, studentName, issuedAt }, [
           "problems",
           "solutions",
         ]).catch(() => {});
       }
-      router.push(`/assignments/${result.id}`);
+      draft.discard();
+      router.push(studentIds.length === 1 ? `/assignments/${lastId}` : "/assignments");
     });
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
-      <div className="min-w-0 space-y-8">
-        <fieldset>
-          <legend className="mb-2 font-bold">生徒</legend>
-          {students.length === 0 && <p>先に生徒を登録してください。</p>}
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
+    <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="min-w-0 space-y-5">
+        <fieldset className="card">
+          <legend className="sr-only">生徒</legend>
+          <h2 className="card-title mb-4 flex items-center gap-2">
+            <span className="step">1</span>
+            生徒を選ぶ
+          </h2>
+          {students.length === 0 && (
+            <p>
+              先に
+              <Link className="link" href="/students">
+                設定
+              </Link>
+              で生徒を登録してください。
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
             {students.map((s) => (
-              <label key={s.id} className="flex items-center gap-1.5">
+              <label key={s.id} className="choice flex items-center gap-2 px-4 py-2.5 font-bold">
                 <input
                   type="checkbox"
+                  className="size-4"
                   checked={studentIds.includes(s.id)}
                   onChange={() => setStudentIds(toggle(studentIds, s.id))}
                 />
@@ -115,8 +144,11 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
           </div>
         </fieldset>
 
-        <section className="space-y-3">
-          <h2 className="font-bold">問題</h2>
+        <section className="card space-y-4">
+          <h2 className="card-title flex items-center gap-2">
+            <span className="step">2</span>
+            問題を選ぶ
+          </h2>
           <FilterFields problems={problems} value={filter} onChange={setFilter} />
           <label className="flex items-center gap-1.5">
             <input
@@ -126,31 +158,31 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
             />
             選んだ生徒に出したことのある問題を隠す
           </label>
-          <ul className="border-t border-black">
-            {rows.length === 0 && <li className="py-6">該当する問題はありません。</li>}
+          {rows.length === 0 && <p>該当する問題はありません。</p>}
+          <ul className="space-y-3">
             {rows.map((p) => (
-              <li key={p.id} className="border-b border-neutral-300 py-2">
-                <label className="flex items-baseline gap-2">
+              <li key={p.id} className="choice">
+                <label className="flex cursor-pointer items-start gap-3 px-4 pt-3 pb-2">
                   <input
                     type="checkbox"
+                    className="mt-1 size-4"
+                    aria-label={p.title}
                     checked={problemIds.includes(p.id)}
                     onChange={() => setProblemIds(toggle(problemIds, p.id))}
                   />
-                  <span className="font-bold">{p.title}</span>
-                  <span className="text-xs">
-                    {p.subject} / {p.unit}
-                    {p.difficulty && `　難易度${p.difficulty}`}
-                    {p.tags.length > 0 && `　${p.tags.join("、")}`}
+                  <span className="min-w-0 space-y-2">
+                    <span className="block font-bold">{p.title}</span>
+                    <ProblemBadges problem={p} />
+                    {issuedTo(p.id).map((i) => (
+                      <span key={i.name} className="block text-sm">
+                        <span className="badge badge-warn">出題済み</span> {i.name}　{i.date}
+                      </span>
+                    ))}
                   </span>
                 </label>
-                {issuedTo(p.id).map((i) => (
-                  <p key={i.name} className="ml-6 text-xs">
-                    <span className="border border-black px-1">出題済み</span> {i.name}　{i.date}
-                  </p>
-                ))}
-                <details className="mt-1 ml-6">
-                  <summary className="cursor-pointer text-xs">問題文を見る</summary>
-                  <div className="mt-2 border border-neutral-400 p-4">
+                <details className="px-4 pb-3 pl-11">
+                  <summary className="cursor-pointer text-sm text-accent">問題文を見る</summary>
+                  <div className="mt-2 rounded border border-line bg-white p-4">
                     <Content markdown={p.body} />
                   </div>
                 </details>
@@ -161,12 +193,16 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
       </div>
 
       <form
-        className="space-y-4 self-start border border-black p-4 lg:sticky lg:top-4"
+        className="card space-y-5 self-start lg:sticky lg:top-4"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
+        <h2 className="card-title flex items-center gap-2">
+          <span className="step">3</span>
+          確かめて作る
+        </h2>
         <label className="block">
           <span className="label">課題名（PDFの表題になります）</span>
           <input
@@ -187,40 +223,40 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
         </label>
         <div>
           <p className="label">選んだ問題（{problemIds.length}問）</p>
-          {problemIds.length === 0 && <p>まだ選んでいません。</p>}
-          <ol className="border-t border-neutral-300">
+          {problemIds.length === 0 && <p className="hint">左の一覧から選んでください。</p>}
+          <ol className="divide-y divide-line">
             {problemIds.map((id, i) => {
               const name = byId.get(id)?.title ?? "";
               return (
-                <li key={id} className="flex items-center gap-1 border-b border-neutral-300 py-1.5">
+                <li key={id} className="flex items-center gap-1 py-2">
                   <span className="min-w-0 flex-1">
                     第{i + 1}問　{name}
                   </span>
                   <button
                     type="button"
-                    className="btn btn-small"
+                    className="btn btn-small px-1.5"
                     aria-label={`${name}を上へ`}
                     disabled={i === 0}
                     onClick={() => move(i, -1)}
                   >
-                    ↑
+                    <Icon name="up" />
                   </button>
                   <button
                     type="button"
-                    className="btn btn-small"
+                    className="btn btn-small px-1.5"
                     aria-label={`${name}を下へ`}
                     disabled={i === problemIds.length - 1}
                     onClick={() => move(i, 1)}
                   >
-                    ↓
+                    <Icon name="down" />
                   </button>
                   <button
                     type="button"
-                    className="btn btn-small"
+                    className="btn btn-small px-1.5"
                     aria-label={`${name}を外す`}
                     onClick={() => setProblemIds(problemIds.filter((x) => x !== id))}
                   >
-                    外す
+                    <Icon name="close" />
                   </button>
                 </li>
               );
@@ -236,7 +272,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
           1問ごとにページを変える
         </label>
         {draft.dirty && !pending && (
-          <p className="text-xs">
+          <p className="hint">
             {draft.failed
               ? "選んだ内容をこの端末に残せません。移動すると消えます。"
               : "選んだ内容はこの端末に残ります。"}
@@ -255,8 +291,13 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
           disabled={pending || !title.trim() || studentIds.length === 0 || problemIds.length === 0}
         >
           {pending && <Spinner />}
-          {pending ? "PDFを作っています…" : "PDFを作る"}
+          {pending ? `PDFを作っています…${progress}` : "PDFを作る"}
         </button>
+        <p className="hint">
+          {studentIds.length > 1
+            ? `${studentIds.length}人それぞれの氏名を入れて、宿題と回答のPDFを作ります。`
+            : "生徒の氏名を入れた、宿題と回答のPDFを作ります。"}
+        </p>
       </form>
     </div>
   );

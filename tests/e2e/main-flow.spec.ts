@@ -23,10 +23,16 @@ async function addProblem(page: Page, title: string, body: string, solution: str
   await page.getByLabel("科目").fill("数学");
   await page.getByLabel("単元").fill("微分");
   await page.getByRole("textbox", { name: "問題文" }).fill(body);
-  await page.getByRole("tab", { name: "解答" }).click();
   await page.getByRole("textbox", { name: "解答" }).fill(solution);
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}$/);
+}
+
+/** 生徒が1人でもいると、登録の欄は閉じている */
+async function openStudentForm(page: Page) {
+  const name = page.getByLabel("名前", { exact: true });
+  await expect(page.getByText("生徒を登録する")).toBeVisible();
+  if (!(await name.isVisible())) await page.getByText("生徒を登録する").click();
 }
 
 test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを取り出せる", async ({ page }) => {
@@ -40,8 +46,9 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   // 画像を入れて保存し直す
   await page
     .getByLabel("画像")
+    .first()
     .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
-  const image = page.getByLabel("プレビュー").getByRole("img");
+  const image = page.getByRole("group", { name: "問題文のプレビュー" }).getByRole("img");
   await expect(image).toBeVisible();
   expect(
     await image.evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth)),
@@ -51,10 +58,8 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   // 保存しないで移動しても、戻れば続きから書ける
   await page.getByRole("link", { name: "問題", exact: true }).click();
   await page
-    .getByRole("row")
-    .filter({ hasText: second })
+    .getByRole("link", { name: second })
     .filter({ hasText: "保存していない変更あり" })
-    .getByRole("link")
     .click();
   await expect(page.getByText("前に書きかけた内容を表示しています。")).toBeVisible();
   await expect(image).toBeVisible();
@@ -62,15 +67,16 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByText("保存しました。")).toBeVisible();
   await page.getByRole("link", { name: "問題", exact: true }).click();
   await page.getByRole("button", { name: `タグ${tag}` }).click();
-  await expect(page.getByRole("row").filter({ hasText: tag })).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("保存していない変更あり")).toHaveCount(0);
   // 使ったタグは、次の問題で候補に出る
-  await page.getByRole("link", { name: "問題を作る" }).click();
+  await page.getByRole("link", { name: "新しい問題" }).click();
   await page.getByLabel("タグ（").fill(tag);
   await page.getByRole("group", { name: "タグの候補" }).getByRole("button").click();
   await page.getByRole("button", { name: `タグ「タグ${tag}」を外す` }).click();
 
   await page.goto("/students");
+  await openStudentForm(page);
   await page.getByLabel("名前", { exact: true }).fill(student);
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
@@ -104,6 +110,11 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
     expect(file.subarray(0, 5).toString()).toBe("%PDF-");
   }
 
+  // 編集画面でも、AIのプロンプトを使える
+  await page.getByRole("link", { name: first }).click();
+  await expect(page.getByRole("button", { name: "この問題の解答だけを作る" })).toBeVisible();
+  await page.goBack();
+
   // 次に選ぶとき、出題済みだと分かる
   await page.getByRole("link", { name: "複製して新しい課題を作る" }).click();
   await expect(page.getByText("（2問）")).toBeVisible();
@@ -116,11 +127,37 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByRole("row").filter({ hasText: `第1回 ${tag}` })).toContainText(student);
 });
 
+test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  await login(page, true);
+  await addProblem(page, `共通 ${tag}`, "$x$ を求めよ。", "$1$");
+  for (const name of [`甲 ${tag}`, `乙 ${tag}`]) {
+    await page.goto("/students");
+    await openStudentForm(page);
+    await page.getByLabel("名前", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "登録" }).click();
+    await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
+  }
+  await page.goto("/assignments/new");
+  await page.getByLabel(`甲 ${tag}`).check();
+  await page.getByLabel(`乙 ${tag}`).check();
+  await page.getByRole("checkbox", { name: `共通 ${tag}` }).check();
+  await page.getByLabel("課題名").fill(`二人 ${tag}`);
+  const names: string[] = [];
+  page.on("download", (download) => names.push(download.suggestedFilename()));
+  await page.getByRole("button", { name: "PDFを作る" }).click();
+  await expect(page).toHaveURL(/\/assignments$/, { timeout: 30_000 });
+  await expect(page.getByRole("row").filter({ hasText: `二人 ${tag}` })).toHaveCount(2);
+  await expect.poll(() => names.length).toBe(4);
+  expect(names.filter((n) => n.includes(`甲 ${tag}`))).toHaveLength(2);
+});
+
 test("数式に誤りがあれば、課題を記録せずに知らせる", async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
   await addProblem(page, `誤り ${tag}`, "$\\frac{1}$", "");
   await page.goto("/students");
+  await openStudentForm(page);
   await page.getByLabel("名前", { exact: true }).fill(`生徒 ${tag}`);
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
@@ -136,9 +173,9 @@ test("数式に誤りがあれば、課題を記録せずに知らせる", async
 test("AIの出力を取り込み、通信が遅くても押した直後に読み込み中と出す", async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
-  await page.getByRole("link", { name: "問題を作る" }).click();
-  await page.getByText("AIに書き起こしてもらう").click();
-  await expect(page.getByLabel("プロンプト")).toHaveValue(/【問題文】/);
+  await page.getByRole("link", { name: "新しい問題" }).click();
+  await page.getByText("プロンプトを見る").click();
+  await expect(page.getByLabel("プロンプト", { exact: true })).toHaveValue(/【問題文】/);
   await page
     .getByLabel("AIの出力")
     .fill(`【題名】${tag}\n【科目】数学\n【単元】微分\n【問題文】\n\\(x^2\\) を微分せよ。`);
@@ -150,15 +187,15 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue().catch(() => {});
   });
-  await page.getByRole("link", { name: "生徒", exact: true }).click();
+  await page.getByRole("link", { name: "設定" }).click();
   await expect(
     page.getByText("読み込み中…").or(page.locator("header .spinner:visible")).first(),
   ).toBeVisible({ timeout: 1000 });
-  await expect(page.getByRole("heading", { name: "生徒", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "設定" })).toBeVisible();
 });
 
 test("教師として登録されていないアカウントには何も見せない", async ({ page }) => {
   await login(page, false);
   await expect(page.getByText("教師として登録されていません")).toBeVisible();
-  await expect(page.getByRole("link", { name: "生徒" })).toHaveCount(0);
+  await expect(page.getByRole("link")).toHaveCount(0);
 });

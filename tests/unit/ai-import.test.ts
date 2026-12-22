@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildPrompt, parseAiOutput } from "@/features/problems/ai-import";
+import { buildPrompt, buildSolutionPrompt, parseAiOutput } from "@/features/problems/ai-import";
 
 test("AIの出力を、問題の各欄に分ける", () => {
   const output = String.raw`書き起こしました。
@@ -43,4 +43,16 @@ test("プロンプトに、登録済みの科目、単元、タグを入れる",
   const prompt = buildPrompt({ units, tags: ["増減表"] });
   expect(prompt).toContain("- 数学: 微分、積分");
   expect(prompt).toContain("タグ: 増減表");
+});
+
+test("(1) で始まる行を小問にし、文中の (1) は残す", () => {
+  expect(parseAiOutput("【解答】\n（1） $x=1$\n(2) (1) より $y=2$")).toEqual({
+    solution: "1. $x=1$\n2. (1) より $y=2$",
+  });
+});
+
+test("解答だけを作るプロンプトに、問題文を入れる", () => {
+  const prompt = buildSolutionPrompt("$x^2=1$ を解け。");
+  expect(prompt).toContain("# 問題\n$x^2=1$ を解け。");
+  expect(prompt).not.toContain("【題名】");
 });

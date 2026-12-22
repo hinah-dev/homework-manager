@@ -62,7 +62,7 @@ export function MarkdownField({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-1 flex flex-wrap items-center gap-1">
+      <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         {SNIPPETS.map(([name, before, after]) => (
           <button
             key={name}
@@ -87,7 +87,7 @@ export function MarkdownField({
           />
         </label>
         {status && (
-          <span role="status" className={status.error ? "text-xs text-red-700" : "text-xs"}>
+          <span role="status" className={status.error ? "text-sm text-red-700" : "text-sm"}>
             {status.text}
           </span>
         )}
@@ -95,7 +95,7 @@ export function MarkdownField({
       <textarea
         ref={textarea}
         aria-label={label}
-        className="field min-h-96 flex-1 resize-y font-mono leading-relaxed"
+        className="field min-h-56 flex-1 resize-y font-mono leading-relaxed"
         spellCheck={false}
         value={value}
         onChange={(e) => onChange(e.target.value)}

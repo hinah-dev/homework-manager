@@ -48,7 +48,7 @@ export function AssignmentTable({
                     issuedAt={a.createdAt}
                   />
                 ) : (
-                  <Link className="link text-xs" href={`/assignments/${a.id}`}>
+                  <Link className="link text-sm" href={`/assignments/${a.id}`}>
                     生徒ごとに保存
                   </Link>
                 )}

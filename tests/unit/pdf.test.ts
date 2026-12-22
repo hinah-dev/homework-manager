@@ -6,6 +6,7 @@ import { generatePdfs } from "@/lib/pdf/generate";
 const image = "0b6f1c1e-3c55-4a7e-9d50-3f5e0c1f2a3b.png";
 const input: PdfInput = {
   title: "第1回 <宿題>",
+  studentName: "山田 <太郎>",
   dueOn: "2027-01-08",
   onePerPage: false,
   problems: [
@@ -29,6 +30,16 @@ describe("PDF", () => {
     expect(solutions).toContain("解答は登録されていません");
     expect(problems).toContain("第1回 &lt;宿題&gt;");
     expect(problems).toContain("2027年1月8日");
+  });
+
+  test("問題と解答に、同じ見出しと生徒の氏名を入れる", () => {
+    const header = (kind: "problems" | "solutions" | "both") =>
+      [...buildPdfHtml(kind, input).matchAll(/<header>[^]*?<\/header>/g)].map((m) => m[0]);
+    const [problems] = header("problems");
+    const [solutions] = header("solutions");
+    expect(problems).toContain("氏名　山田 &lt;太郎&gt;");
+    expect(solutions.replace("　解答", "")).toBe(problems);
+    expect(header("both")).toEqual([problems, solutions]);
   });
 
   test("数式に誤りがあれば、どの問題かを知らせる", () => {

@@ -16,10 +16,10 @@ export function FilterFields({
   // 選択中のタグは、科目を変えて候補から外れても、外せるように残す
   const tags = unique([...rankTags(inSubject), ...value.tags]);
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-[1fr_9rem_11rem_10rem]">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_9rem_11rem_10rem]">
         <input
-          className="field col-span-3 sm:col-span-1"
+          className="field col-span-2 sm:col-span-1"
           type="search"
           aria-label="キーワード"
           placeholder="題名と問題文から探す"
@@ -49,7 +49,7 @@ export function FilterFields({
           ))}
         </select>
         <select
-          className="field"
+          className="field col-span-2 sm:col-span-1"
           aria-label="難易度"
           value={value.difficulty ?? ""}
           onChange={(e) =>
@@ -70,7 +70,7 @@ export function FilterFields({
           aria-label="タグで絞り込む"
           className="flex flex-wrap items-center gap-1.5"
         >
-          <span className="text-xs font-bold">タグ</span>
+          <span className="text-sm font-bold">タグ</span>
           {tags.map((tag) => {
             const selected = value.tags.includes(tag);
             return (

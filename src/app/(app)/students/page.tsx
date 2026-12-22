@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { logout } from "@/app/login/actions";
 import { StudentForm } from "@/features/students/student-form";
 import { formatDate } from "@/lib/format";
 import { createClient, fetchAll } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "生徒" };
+export const metadata: Metadata = { title: "設定" };
 
 export default async function StudentsPage() {
   const supabase = await createClient();
@@ -20,9 +21,10 @@ export default async function StudentsPage() {
       .range(from, to),
   );
   return (
-    <div className="space-y-8">
-      <div className="space-y-5">
-        <h1 className="title">生徒</h1>
+    <div className="max-w-3xl space-y-5">
+      <h1 className="title">設定</h1>
+      <section className="card space-y-4">
+        <h2 className="card-title">生徒</h2>
         {students.length === 0 ? (
           <p>まだ登録されていません。</p>
         ) : (
@@ -56,10 +58,18 @@ export default async function StudentsPage() {
             </tbody>
           </table>
         )}
-      </div>
-      <section className="space-y-3">
-        <h2 className="font-bold">生徒を登録する</h2>
-        <StudentForm />
+        <details open={students.length === 0}>
+          <summary className="cursor-pointer font-bold text-accent">生徒を登録する</summary>
+          <div className="mt-4">
+            <StudentForm />
+          </div>
+        </details>
+      </section>
+      <section className="card space-y-4">
+        <h2 className="card-title">アカウント</h2>
+        <form action={logout}>
+          <button className="btn">ログアウト</button>
+        </form>
       </section>
     </div>
   );

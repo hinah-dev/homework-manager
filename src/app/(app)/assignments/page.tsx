@@ -10,7 +10,9 @@ export default async function AssignmentsPage() {
   return (
     <div className="space-y-5">
       <h1 className="title">履歴</h1>
-      <AssignmentTable assignments={assignments} />
+      <div className="card">
+        <AssignmentTable assignments={assignments} />
+      </div>
     </div>
   );
 }

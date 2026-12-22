@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/icon";
 import { Spinner } from "@/components/loading";
 import type { PdfKind } from "@/lib/pdf/document";
 import { pdfFileName } from "@/lib/pdf/file-name";
@@ -53,12 +54,12 @@ export function PdfDownloads({ compact = false, ...target }: Target & { compact?
             setLoading(null);
           }}
         >
-          {loading === label && <Spinner />}
+          {loading === label ? <Spinner /> : <Icon name="download" />}
           {label}
         </button>
       ))}
       {failed && (
-        <span role="alert" className="text-xs text-red-700">
+        <span role="alert" className="text-sm text-red-700">
           PDFを受け取れませんでした。もう一度押してください。
         </span>
       )}

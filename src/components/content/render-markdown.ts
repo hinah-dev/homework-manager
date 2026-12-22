@@ -26,6 +26,14 @@ function normalizeDisplayMath(markdown: string) {
   );
 }
 
+/**
+ * 「2. 1. で得られた式」は、Markdown では小問の中の小問になり「(2) (i) で得られた式」と出てしまう。
+ * 行の途中の番号は前の小問を指しているので、紙面での番号と同じ「(1)」にする。
+ */
+function normalizeReferences(markdown: string) {
+  return markdown.replace(/^([ \t]*\d+[.)][ \t]+)(\d+)[.)](?=[ \t]+\S)/gm, "$1($2)");
+}
+
 /** 画像は登録済みのものだけ、リンクは http(s) だけを通す */
 function rehypeSafeUrls(options: { imageBase: string }) {
   return (tree: Root) => {
@@ -105,7 +113,7 @@ export function renderMarkdown(markdown: string, imageBase = "/api/images/"): st
       .use(rehypeKatex, katexOptions)
       .use(rehypeGlueMath)
       .use(rehypeStringify)
-      .processSync(normalizeDisplayMath(markdown)),
+      .processSync(normalizeReferences(normalizeDisplayMath(markdown))),
   );
 }
 

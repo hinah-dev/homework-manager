@@ -53,3 +53,14 @@ describe("renderMarkdown", () => {
     expect(version(plugin)).toBe(version(here));
   });
 });
+
+test("小問の初めに前の小問の番号があっても、小問の中の小問にしない", () => {
+  const html = renderMarkdown("1. $x$ を求めよ。\n2. 1. で得られた値を使え。\n3. 1.5 倍せよ。");
+  expect(html.match(/<ol/g)).toHaveLength(1);
+  expect(html).toContain("(1) で得られた値を使え。");
+  expect(html).toContain("1.5 倍せよ。");
+});
+
+test("字下げした小問は、小問の中の小問のまま", () => {
+  expect(renderMarkdown("1. A\n   1. B\n   2. C").match(/<ol/g)).toHaveLength(2);
+});

@@ -25,7 +25,7 @@ export function TagField({
     .filter((c) => !value.includes(c) && c.toLowerCase().includes(query))
     .slice(0, MAX_CANDIDATES);
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2.5">
       <label className="block">
         <span className="label">タグ（Enterか「、」で追加）</span>
         <input
@@ -53,7 +53,7 @@ export function TagField({
           {value.map((tag) => (
             <li
               key={tag}
-              className="flex items-center gap-1 bg-black px-2 py-0.5 text-xs text-white"
+              className="flex items-center gap-1 rounded-full bg-accent py-1 pr-1.5 pl-3 text-sm text-white"
             >
               {tag}
               <button
@@ -70,7 +70,7 @@ export function TagField({
       )}
       {shown.length > 0 && (
         <div role="group" aria-label="タグの候補" className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs">候補</span>
+          <span className="hint">候補</span>
           {shown.map((tag) => (
             <button
               key={tag}

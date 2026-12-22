@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { ProblemList } from "@/features/problems/problem-list";
 import { listProblems } from "@/features/problems/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +14,8 @@ export default async function ProblemsPage() {
       <div className="flex items-center justify-between">
         <h1 className="title">問題</h1>
         <Link className="btn btn-main" href="/problems/new">
-          問題を作る
+          <Icon name="plus" />
+          新しい問題
         </Link>
       </div>
       <ProblemList problems={problems} />

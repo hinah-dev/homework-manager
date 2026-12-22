@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format";
 import { draftKeys, useHydrated } from "@/lib/draft";
 import { EMPTY_FILTER, filterProblems } from "./filter";
 import { FilterFields } from "./filter-fields";
+import { ProblemBadges } from "./problem-badges";
 import type { ProblemRow } from "./queries";
 
 export function ProblemList({ problems }: { problems: ProblemRow[] }) {
@@ -17,16 +18,18 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   return (
     <div className="space-y-4">
       {drafts.includes("problem:new") && (
-        <p>
+        <p className="notice">
           保存していない新しい問題があります。
-          <Link className="link" href="/problems/new">
+          <Link className="btn btn-small" href="/problems/new">
             続きを書く
           </Link>
         </p>
       )}
-      <FilterFields problems={visible} value={filter} onChange={setFilter} />
+      <div className="card">
+        <FilterFields problems={visible} value={filter} onChange={setFilter} />
+      </div>
       <div className="flex items-center justify-between">
-        <span>{rows.length}問</span>
+        <span className="font-bold">{rows.length}問</span>
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
@@ -37,43 +40,32 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
         </label>
       </div>
       {rows.length === 0 ? (
-        <p className="border-t border-black py-6">該当する問題はありません。</p>
+        <p className="card">
+          {visible.length === 0 && !showArchived
+            ? "まだ問題がありません。「新しい問題」から登録してください。"
+            : "該当する問題はありません。"}
+        </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="list">
-            <thead>
-              <tr>
-                <th>題名</th>
-                <th>科目</th>
-                <th>単元</th>
-                <th>難易度</th>
-                <th>タグ</th>
-                <th>更新日</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <Link className="link" href={`/problems/${p.id}`}>
-                      {p.title}
-                    </Link>
-                    {drafts.includes(`problem:${p.id}`) && (
-                      <span className="ml-2 text-xs whitespace-nowrap">
-                        （保存していない変更あり）
-                      </span>
-                    )}
-                  </td>
-                  <td>{p.subject}</td>
-                  <td>{p.unit}</td>
-                  <td>{p.difficulty ?? ""}</td>
-                  <td>{p.tags.join("、")}</td>
-                  <td className="whitespace-nowrap">{formatDate(p.updatedAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="space-y-3">
+          {rows.map((p) => (
+            <li key={p.id}>
+              <Link
+                href={`/problems/${p.id}`}
+                className="card flex flex-wrap items-center gap-x-4 gap-y-2 py-4 hover:border-accent sm:py-4"
+              >
+                <span className="min-w-0 flex-1 space-y-2">
+                  <span className="block text-lg font-bold">{p.title}</span>
+                  <ProblemBadges problem={p} />
+                </span>
+                {drafts.includes(`problem:${p.id}`) && (
+                  <span className="badge badge-warn">保存していない変更あり</span>
+                )}
+                <span className="hint">更新 {formatDate(p.updatedAt)}</span>
+                <span className="font-bold text-accent">編集</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

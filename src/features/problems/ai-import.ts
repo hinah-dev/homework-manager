@@ -3,6 +3,18 @@ import { unique } from "./filter";
 
 type Known = { units: { subject: string; unit: string }[]; tags: string[] };
 
+const WRITING_RULES = `- 数式はLaTeXで書く。文中の数式は $x^2$ のように $ で囲む。
+- 別の行に置く数式は、$$ だけの行で上下をはさむ。
+- 長い式は \\begin{aligned} … \\end{aligned} を使い、= や + の前で改行する。
+- KaTeXで表示できる命令だけを使う。\\documentclass や \\usepackage、\\begin{document} は書かない。
+- 小問は、行の先頭に「1. 」「2. 」と書く。紙面では (1)、(2) と表示される。
+- 文の中でほかの小問を指すときは「(1) で求めた」のように書く。「1. で求めた」とは書かない。
+- 共通テストのような解答欄は $\\ans{ア}$ と書く。`;
+
+const SOLUTION_RULES = `- 小問ごとに「1. 」「2. 」と分け、途中の式と考え方が分かるように書く。
+- 場合分けや、定理を使える条件も書く。
+- 最後に検算し、答えが問題の条件に合うことを確かめてから出力する。`;
+
 /** ChatGPT や Claude に、問題の写真や文章と一緒に渡す指示文 */
 export function buildPrompt({ units, tags }: Known): string {
   const subjects = unique(units.map((u) => u.subject)).map(
@@ -12,7 +24,7 @@ export function buildPrompt({ units, tags }: Known): string {
         .map((u) => u.unit)
         .join("、")}`,
   );
-  return `これから渡す問題（写真または文章）を書き起こし、下の形式で出力してください。
+  return `これから渡す問題（写真または文章）を書き起こし、解答も付けて、下の形式で出力してください。
 
 # 出力の形式
 全体を1つのコードブロックに入れ、コードブロックの外には何も書かないでください。【 】の見出しは、この名前と順番のまま行の先頭に書いてください。
@@ -39,18 +51,38 @@ ${subjects.join("\n")}`
 }${tags.length > 0 ? `\nタグ: ${tags.join("、")}` : ""}
 
 # 問題文と解答の書き方
-- 数式はLaTeXで書く。文中の数式は $x^2$ のように $ で囲む。
-- 別の行に置く数式は、$$ だけの行で上下をはさむ。
-- 長い式は \\begin{aligned} … \\end{aligned} を使い、= や + の前で改行する。
-- KaTeXで表示できる命令だけを使う。\\documentclass や \\usepackage、\\begin{document} は書かない。
-- 小問は、行の先頭に「1. 」「2. 」と書く。(1) のような番号は自動で付く。
-- 共通テストのような解答欄は $\\ans{ア}$ と書く。
+${WRITING_RULES}
 - 図は書き起こさず、図の位置に「（図）」と書く。
 - 問題の番号や配点は書かない。
 
+# 解答
+- 解答も渡したときは、その内容を書き起こす。
+- 渡していないときは、問題を解いて解答を作る。【解答】を空にしない。
+${SOLUTION_RULES}
+
 # 守ること
 - 問題文と数値を変えない。読み取れない所は「［判読できません］」と書く。
-- 解答を渡していないときは、【解答】の下を空にする。
+`;
+}
+
+/** 登録済みの問題に、解答だけを付けてもらう指示文 */
+export function buildSolutionPrompt(body: string): string {
+  return `次の問題を解いて、解答を下の形式で出力してください。
+
+# 出力の形式
+全体を1つのコードブロックに入れ、コードブロックの外には何も書かないでください。【解答】の見出しは行の先頭に書いてください。
+
+\`\`\`
+【解答】
+解答と解説
+\`\`\`
+
+# 解答の書き方
+${WRITING_RULES}
+${SOLUTION_RULES}
+
+# 問題
+${body.trim()}
 `;
 }
 
@@ -69,6 +101,10 @@ const normalizeMath = (text: string) =>
   text
     .replace(/(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]/g, (_, tex: string) => `\n$$\n${tex.trim()}\n$$\n`)
     .replace(/(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g, (_, tex: string) => `$${tex.trim()}$`);
+
+/** 行の先頭の「(1)」を小問の記法に直す。そのままだと前の行とつながってしまう */
+const normalizeItems = (text: string) =>
+  text.replace(/^[ \t]*[(（](\d+)[)）][ \t]*(?=\S)/gm, "$1. ");
 
 /** AI の出力を読み取る。見出しが1つもなければ null */
 export function parseAiOutput(text: string): Partial<ProblemInput> | null {
@@ -91,7 +127,7 @@ export function parseAiOutput(text: string): Partial<ProblemInput> | null {
     } else if (field === "tags") {
       result.tags = unique(content.split(/[,、，\n]/).map((t) => t.trim())).filter(Boolean);
     } else if (field === "body" || field === "solution") {
-      result[field] = normalizeMath(content).trim();
+      result[field] = normalizeItems(normalizeMath(content)).trim();
     } else {
       result[field] = content.split("\n")[0].trim();
     }

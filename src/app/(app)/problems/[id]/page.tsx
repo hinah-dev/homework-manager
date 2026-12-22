@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { ProblemEditor } from "@/features/problems/problem-editor";
 import { listTags, listUnits } from "@/features/problems/queries";
 import { formatDate } from "@/lib/format";
@@ -39,6 +40,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-8">
       <div className="space-y-5">
+        <BackLink href="/problems">問題の一覧</BackLink>
         <h1 className="title">問題の編集</h1>
         <ProblemEditor
           key={id}
@@ -57,8 +59,8 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
           }}
         />
       </div>
-      <section className="space-y-2">
-        <h2 className="font-bold">この問題を出した記録</h2>
+      <section className="card space-y-3">
+        <h2 className="card-title">この問題を出した記録</h2>
         {issued.length === 0 ? (
           <p>まだ出していません。</p>
         ) : (
