@@ -108,7 +108,7 @@ body {
     @apply cursor-pointer rounded-lg border border-line bg-white hover:border-neutral-500 has-checked:border-accent has-checked:bg-accent-soft;
   }
   .nav-tab {
-    @apply flex items-center gap-1 border-b-3 border-transparent py-3 font-bold text-white hover:bg-accent-dark aria-[current=page]:border-white aria-[current=page]:bg-accent-dark;
+    @apply flex items-center whitespace-nowrap sm:gap-1 border-b-3 border-transparent py-3 font-bold text-white hover:bg-accent-dark aria-[current=page]:border-white aria-[current=page]:bg-accent-dark;
   }
   .icon {
     @apply inline-block size-5 shrink-0;

@@ -19,7 +19,7 @@ export function Nav() {
         <Link
           key={href}
           href={href}
-          className="nav-tab pl-5"
+          className="nav-tab pl-2 sm:pl-5"
           aria-current={path.startsWith(href) ? "page" : undefined}
         >
           {label}
