@@ -87,6 +87,46 @@ export type Database = {
           },
         ];
       };
+      assignment_results: {
+        Row: {
+          assignment_id: string;
+          problem_id: string;
+          solved: boolean;
+          student_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignment_id: string;
+          problem_id: string;
+          solved: boolean;
+          student_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          assignment_id?: string;
+          problem_id?: string;
+          solved?: boolean;
+          student_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assignment_results_assignment_id_problem_id_fkey";
+            columns: ["assignment_id", "problem_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_problems";
+            referencedColumns: ["assignment_id", "problem_id"];
+          },
+          {
+            foreignKeyName: "assignment_results_assignment_id_student_id_fkey";
+            columns: ["assignment_id", "student_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_students";
+            referencedColumns: ["assignment_id", "student_id"];
+          },
+        ];
+      };
       assignment_students: {
         Row: {
           assignment_id: string;

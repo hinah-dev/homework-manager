@@ -13,6 +13,7 @@ const TABLES = [
   "assignment_problems",
   "assignment_students",
   "assignment_pdfs",
+  "assignment_results",
   "issued_problems",
 ] as const;
 
@@ -262,4 +263,24 @@ test("参考元を問題と一緒に保存し、学校を消すと年度も消�
     source_year: null,
     adapted: false,
   });
+});
+
+test("出した問題にだけ結果を付けられ、後から直して消せる", async () => {
+  const results = () => teacher.from("assignment_results");
+  const key = { assignment_id: assignment, student_id: student, problem_id: problems[0] };
+  await results()
+    .upsert({ ...key, solved: false })
+    .throwOnError();
+  await results()
+    .upsert({ ...key, solved: true })
+    .throwOnError();
+  const { data } = await results().select("solved").match(key);
+  expect(data).toEqual([{ solved: true }]);
+  const other = await saveProblem("出していない");
+  const { error } = await results().insert({ ...key, problem_id: other, solved: true });
+  expect(error?.code).toBe("23503");
+  const denied = await outsider.from("assignment_results").insert({ ...key, solved: true });
+  expect(denied.error).not.toBeNull();
+  await results().delete().match(key).throwOnError();
+  expect((await results().select("solved").match(key)).data).toEqual([]);
 });

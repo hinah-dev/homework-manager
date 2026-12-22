@@ -111,6 +111,29 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByRole("listitem").filter({ hasText: "第1問" })).toContainText(second);
   await expect(page.getByRole("listitem").filter({ hasText: "第2問" })).toContainText(first);
 
+  // 結果を後から入れる。押し直すと未入力に戻り、生徒の画面にも出る
+  const result = (n: number, name: string) =>
+    page
+      .getByRole("group", { name: `${student}さんの第${n}問の結果` })
+      .getByRole("button", { name, exact: true });
+  await result(1, "解けた").click();
+  await expect(result(1, "解けた")).toBeEnabled();
+  await result(2, "解けた").click();
+  await expect(result(2, "解けた")).toBeEnabled();
+  await result(2, "解けた").click();
+  await expect(result(2, "解けた")).toBeEnabled();
+  await page.reload();
+  await expect(result(1, "解けた")).toHaveAttribute("aria-pressed", "true");
+  await expect(result(2, "解けた")).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("main").getByRole("link", { name: student }).click();
+  await expect(page.getByRole("cell", { name: "1/2問 解けた（未入力1）" })).toBeVisible();
+  await result(2, "解けていない").click();
+  await expect(page.getByRole("cell", { name: "1/2問 解けた", exact: true })).toBeVisible();
+  await page
+    .getByRole("row")
+    .getByRole("link", { name: `第1回 ${tag}` })
+    .click();
+
   await page.getByRole("button", { name: "宿題と回答（2ファイル）" }).click();
   await expect.poll(() => downloads.length).toBe(4);
   for (const download of downloads) {

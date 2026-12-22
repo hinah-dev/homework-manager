@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { AssignmentTable } from "@/features/assignments/assignment-table";
 import { listAssignments } from "@/features/assignments/queries";
+import { ResultList } from "@/features/assignments/result-list";
 import { unique } from "@/features/problems/filter";
 import { listCandidates, listUnits } from "@/features/problems/queries";
 import { CourseBadge, StudentTags } from "@/features/students/course";
 import { StudentForm } from "@/features/students/student-form";
+import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -25,6 +27,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   ]);
   if (student.error) throw student.error;
   if (!student.data) notFound();
+  const self = { id, name: student.data.display_name };
+  const issued = assignments.filter((a) => a.students.some((s) => s.id === id));
   return (
     <div className="space-y-5">
       <BackLink href="/students">生徒登録</BackLink>
@@ -60,11 +64,25 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       </section>
       <section className="card space-y-4">
         <h2 className="card-title">出した宿題</h2>
-        <AssignmentTable
-          assignments={assignments.filter((a) => a.students.some((s) => s.id === id))}
-          studentName={student.data.display_name}
-        />
+        <AssignmentTable assignments={issued} student={self} />
       </section>
+      {issued.length > 0 && (
+        <section className="card space-y-4">
+          <h2 className="card-title">解けたかどうか</h2>
+          <p className="hint">押すとすぐに保存します。もう一度押すと、未入力に戻ります。</p>
+          {issued.map((a, i) => (
+            <details key={a.id} open={i === 0} className="rounded border border-line px-4 py-3">
+              <summary className="cursor-pointer font-bold">
+                {a.title}
+                <span className="ml-3 text-sm font-normal text-neutral-600">
+                  {formatDate(a.createdAt)}
+                </span>
+              </summary>
+              <ResultList assignment={a} student={self} />
+            </details>
+          ))}
+        </section>
+      )}
       <details className="card">
         <summary className="card-title cursor-pointer">登録内容を変更する</summary>
         <div className="mt-4">

@@ -8,10 +8,12 @@ export type AssignmentRow = {
   createdAt: string;
   students: { id: string; name: string }[];
   problems: { id: string; title: string }[];
+  /** 入力した分だけ */
+  results: { studentId: string; problemId: string; solved: boolean }[];
 };
 
 const COLUMNS = `id, title, due_on, created_at,
-  assignment_students (students (id, display_name)),
+  assignment_students (students (id, display_name), assignment_results (problem_id, solved)),
   assignment_problems (position, problems (id, title))` as const;
 
 /** 新しい順の全宿題 */
@@ -42,7 +44,10 @@ function toRow(row: {
   title: string;
   due_on: string | null;
   created_at: string;
-  assignment_students: { students: { id: string; display_name: string } }[];
+  assignment_students: {
+    students: { id: string; display_name: string };
+    assignment_results: { problem_id: string; solved: boolean }[];
+  }[];
   assignment_problems: { position: number; problems: { id: string; title: string } }[];
 }): AssignmentRow {
   return {
@@ -57,5 +62,12 @@ function toRow(row: {
     problems: row.assignment_problems
       .toSorted((a, b) => a.position - b.position)
       .map((p) => p.problems),
+    results: row.assignment_students.flatMap((s) =>
+      s.assignment_results.map((r) => ({
+        studentId: s.students.id,
+        problemId: r.problem_id,
+        solved: r.solved,
+      })),
+    ),
   };
 }

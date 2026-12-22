@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
+import { ResultList } from "@/features/assignments/result-list";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -35,31 +36,18 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
         ))}
         <p className="hint">後から問題を直しても、このPDFは作ったときの内容のままです。</p>
       </section>
-      <section className="card space-y-3">
-        <h2 className="card-title">生徒</h2>
-        <ul>
-          {assignment.students.map((s) => (
-            <li key={s.id}>
-              <Link className="link" href={`/students/${s.id}`}>
-                {s.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="card space-y-3">
-        <h2 className="card-title">問題</h2>
-        <ol>
-          {assignment.problems.map((p, i) => (
-            <li key={p.id}>
-              第{i + 1}問　
-              <Link className="link" href={`/problems/${p.id}`}>
-                {p.title}
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {assignment.students.map((s) => (
+        <section key={s.id} className="card space-y-3">
+          <h2 className="card-title">
+            <Link className="link" href={`/students/${s.id}`}>
+              {s.name}
+            </Link>
+            さんの結果
+          </h2>
+          <p className="hint">押すとすぐに保存します。もう一度押すと、未入力に戻ります。</p>
+          <ResultList assignment={assignment} student={s} />
+        </section>
+      ))}
       <Link className="btn" href={`/assignments/new?from=${id}`}>
         複製して新しい宿題を作る
       </Link>

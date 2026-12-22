@@ -100,3 +100,29 @@ export async function createAssignment(
   revalidatePath("/", "layout");
   return { id };
 }
+
+/** 解けたかどうかを記録する。solved が null なら未入力に戻す */
+export async function saveResult({
+  assignmentId,
+  studentId,
+  problemId,
+  solved,
+}: {
+  assignmentId: string;
+  studentId: string;
+  problemId: string;
+  solved: boolean | null;
+}): Promise<{ error: string } | null> {
+  const results = (await createClient()).from("assignment_results");
+  const key = { assignment_id: assignmentId, student_id: studentId, problem_id: problemId };
+  const { error } =
+    solved === null
+      ? await results.delete().match(key)
+      : await results.upsert({ ...key, solved, updated_at: new Date().toISOString() });
+  if (error) {
+    console.error("saveResult", error);
+    return { error: "保存できませんでした。もう一度押してください。" };
+  }
+  revalidatePath("/", "layout");
+  return null;
+}
