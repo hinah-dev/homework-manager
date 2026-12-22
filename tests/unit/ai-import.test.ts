@@ -59,6 +59,9 @@ test("解答だけを作るプロンプトに、問題文を入れる", () => {
   const prompt = buildSolutionPrompt("$x^2=1$ を解け。");
   expect(prompt).toContain("# 問題\n$x^2=1$ を解け。");
   expect(prompt).not.toContain("【題名】");
+  expect(prompt).not.toContain("動かせる図");
+  const visual = buildSolutionPrompt("x", { visual: true, extra: "(1) に入れる" });
+  expect(visual).toMatch(/# 動かせる図[^]*Three\.js[^]*# 特別な指示[^]*\(1\) に入れる/);
 });
 
 test("類題のプロンプトに元の問題と解答を入れ、画像は（図）にする", () => {

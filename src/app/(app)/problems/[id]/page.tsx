@@ -63,7 +63,6 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
             trashed={p.archived_at !== null}
             units={units}
             tags={candidates.problemTags}
-            sourceSchools={candidates.sourceSchools}
             initial={{
               subject: p.units.subjects.name,
               unit: p.units.name,

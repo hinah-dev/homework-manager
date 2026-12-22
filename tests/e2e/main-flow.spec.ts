@@ -20,8 +20,8 @@ async function login(page: Page, teacher: boolean) {
 async function addProblem(page: Page, title: string, body: string, solution: string) {
   await page.goto("/problems/new");
   await page.getByLabel("題名").fill(title);
-  await page.getByLabel("科目").fill("数学");
-  await page.getByLabel("単元").fill("微分");
+  await page.getByLabel("科目", { exact: true }).fill("数学");
+  await page.getByLabel("単元", { exact: true }).fill("微分");
   await page.getByRole("textbox", { name: "問題文" }).fill(body);
   await page.getByRole("textbox", { name: "解答" }).fill(solution);
   await page.getByRole("button", { name: "保存", exact: true }).click();
@@ -218,15 +218,28 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
   await expect(page.getByLabel("題名")).toHaveValue(tag);
   await expect(page.getByRole("textbox", { name: "問題文" })).toHaveValue("$x^2$ を微分せよ。");
 
+  // 解答の途中のHTMLは、その場所のリンクになる
+  await page
+    .getByLabel("AIの出力")
+    .fill(
+      `【解答】\nまず図を見る。\n<!doctype html><html><head><title>図${tag}</title></head><body>a</body></html>\n次に解く。`,
+    );
+  await page.getByRole("button", { name: "この問題に取り込む" }).click();
+  await expect(page.getByText("動かせる図も1つ公開しました")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "解答" })).toHaveValue(
+    /^まず図を見る。\n\n\[動かせる図：図.*\]\(visual:.*\)\n\n次に解く。$/,
+  );
+  await expect(page.getByRole("listitem").filter({ hasText: `図${tag}` })).toContainText("公開中");
+
   await page.route("**/students*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue().catch(() => {});
   });
-  await page.getByRole("link", { name: "生徒登録" }).click();
+  await page.getByRole("link", { name: "生徒管理" }).click();
   await expect(
     page.getByText("読み込み中…").or(page.locator("header .spinner:visible")).first(),
   ).toBeVisible({ timeout: 1000 });
-  await expect(page.getByRole("heading", { name: "生徒登録" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "生徒管理" })).toBeVisible();
 });
 
 test("教師として登録されていないアカウントには何も見せない", async ({ page }) => {
@@ -263,7 +276,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
     );
   await page.getByRole("button", { name: "新しい問題として取り込む" }).click();
   await expect(page.getByLabel("題名")).toHaveValue(`類題 ${tag}`);
-  await expect(page.getByLabel("科目")).toHaveValue("数学");
+  await expect(page.getByLabel("科目", { exact: true })).toHaveValue("数学");
   await expect(page.getByRole("button", { name: "定期試験", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",

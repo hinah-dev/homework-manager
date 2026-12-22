@@ -141,3 +141,41 @@ test("動かせる図を、リンクにする", () => {
   expect(html).toContain("<b>動かせる図：円</b>");
   expect(renderMarkdown("[x](visual:abc)")).not.toContain("href");
 });
+
+describe("$$ と文が同じ行に続くとき", () => {
+  const count = (html: string) => html.match(/katex-display/g)?.length ?? 0;
+
+  test("数式を閉じ、後の文と数式を入れ替えない", () => {
+    const html = renderMarkdown(
+      String.raw`両辺を積分すると，$$\begin{aligned} xy &= \int \ln x \, dx \\
+&= x\ln x - x + C \end{aligned}$$ ただし，$C$ は積分定数である。
+
+$$
+1 \cdot 0 = -1 + C \implies C = 1
+$$
+
+を得る。
+$$y = \frac{1}{x}$$。
+以上で示した。`,
+    );
+    expect(count(html)).toBe(3);
+    expect(html).not.toContain("katex-error");
+    const text = html.replace(/<span class="katex[^]*?<\/span><\/span><\/span>/g, "");
+    for (const part of ["積分すると，", "ただし，", "は積分定数である。", "を得る。", "以上で"]) {
+      expect(text).toContain(part);
+    }
+    expect(html).not.toMatch(/<p>[^<]*(cdot|\$\$)/);
+  });
+
+  test("小問の番号の後や、\\[ \\] で書いても表示する", () => {
+    expect(renderMarkdown("1. $$x=1$$\n2. 次に進む。")).toMatch(
+      /<li>[^]*katex-display[^]*<\/li>\s*<li>次に進む/,
+    );
+    expect(count(renderMarkdown("式は \\[x=1\\] となり，\\(y\\) も定まる。"))).toBe(1);
+    // 行の途中の $$ と、行の高さの指定は、そのままにする
+    expect(count(renderMarkdown("点 $$x$$ は"))).toBe(0);
+    expect(renderMarkdown("$$\n\\begin{aligned}a\\\\[2pt]b\\end{aligned}\n$$")).not.toContain(
+      "katex-error",
+    );
+  });
+});

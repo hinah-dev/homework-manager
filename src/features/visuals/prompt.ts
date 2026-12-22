@@ -1,4 +1,6 @@
 import { withoutImages } from "@/features/problems/ai-import";
+import { visualLink } from "./link";
+import { visualRules } from "./rules";
 
 export type VisualRequest = {
   /** どの部分を、どう見せたいか */
@@ -31,19 +33,7 @@ ${[
 - 特別な場合（極値、接する、重なる、発散するなど）に来たときは、図の色か文で知らせる。
 
 # 守ること
-- <!doctype html> から </html> までの1ファイルにし、CSSとJavaScriptも中に書く。<title> に短い題名を入れる。
-- 外から読み込めるのは cdn.jsdelivr.net のライブラリだけ。ほかのサイト、画像ファイル、APIは使わない。
-${
-  threeD
-    ? `- 3Dには Three.js を使い、次のように読み込む。
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
-<script type="module">import * as THREE from "three"; import { OrbitControls } from "three/addons/controls/OrbitControls.js";</script>
-`
-    : ""
-}- 数式は KaTeX（https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/ の katex.min.css と katex.min.js）で表示する。
-- localStorage、Cookie、alert、フォームの送信、別のページへの移動は使わない。
-- スマートフォンの縦の画面でも、指で操作でき、横にはみ出さないようにする。
-- 文は日本語で、句点は「。」、読点は「，」を使う。白い背景に落ち着いた色で、飾りは付けない。
+${visualRules(threeD)}
 - 記号と用語は、下の問題と解答に合わせる。計算が正しいことを、解答の値と比べて確かめてから出力する。
 - 全体を1つのコードブロックに入れ、コードブロックの外には何も書かない。
 
@@ -61,4 +51,22 @@ export function extractHtml(text: string): { html: string; title: string } | nul
     text.trim();
   if (!/<[a-z][^>]*>/i.test(html)) return null;
   return { html, title: html.match(/<title>([^<]*)<\/title>/i)?.[1].trim() ?? "" };
+}
+
+/**
+ * AI の返事の中にあるHTMLを取り出し、その場所を図のリンクに置き換える。
+ * リンクの番号はここで決めるので、同じ番号で登録する
+ */
+export function takeVisuals(text: string) {
+  const visuals: { id: string; title: string; html: string }[] = [];
+  const rest = text.replace(
+    /(?:^[ \t]*```(?:html)?[ \t]*\r?\n)?[ \t]*(<!doctype html[^]*?<\/html>)[ \t]*(?:\r?\n[ \t]*```[ \t]*$)?/gim,
+    (_, html: string) => {
+      const title = html.match(/<title>([^<]*)<\/title>/i)?.[1].trim() || "図";
+      const id = crypto.randomUUID();
+      visuals.push({ id, title, html });
+      return `\n\n${visualLink(id, title)}\n\n`;
+    },
+  );
+  return { rest, visuals };
 }

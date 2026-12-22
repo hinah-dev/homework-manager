@@ -8,10 +8,9 @@ import { purgeStudents } from "@/features/students/actions";
 import { CourseBadge, COURSES, StudentTags } from "@/features/students/course";
 import { StudentActions } from "@/features/students/student-actions";
 import { StudentForm } from "@/features/students/student-form";
-import { formatDate } from "@/lib/format";
 import { createClient, fetchAll } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "生徒登録" };
+export const metadata: Metadata = { title: "生徒管理" };
 
 type Props = { searchParams: Promise<{ view?: string }> };
 
@@ -32,7 +31,7 @@ export default async function StudentsPage({ searchParams }: Props) {
       supabase
         .from("students")
         .select(
-          "id, display_name, course, teaching_subjects, weekly_lessons, tags, is_active, archived_at, assignment_students (assignments (created_at, archived_at))",
+          "id, display_name, course, teaching_subjects, weekly_lessons, tags, is_active, archived_at",
         )
         .order("display_name")
         .order("id")
@@ -46,7 +45,7 @@ export default async function StudentsPage({ searchParams }: Props) {
     sorted.filter((s) => (s.archived_at ? "trash" : s.is_active ? "active" : "ended") === view);
   return (
     <div className="space-y-5">
-      <h1 className="title">生徒登録</h1>
+      <h1 className="title">生徒管理</h1>
       <section className="card space-y-4">
         <ViewTabs
           label="生徒の状態"
@@ -74,23 +73,16 @@ export default async function StudentsPage({ searchParams }: Props) {
             <table className="list">
               <thead>
                 <tr>
-                  <th>名前</th>
+                  <th className="min-w-48">名前</th>
                   <th>コース</th>
-                  <th>担当科目</th>
+                  <th className="min-w-48">担当科目</th>
                   <th>週のコマ数</th>
                   <th>志望校と目標</th>
-                  <th>宿題の数</th>
-                  <th>最後に出した日</th>
                   <th>操作</th>
                 </tr>
               </thead>
               <tbody>
                 {rows(current).map((s) => {
-                  const dates = s.assignment_students
-                    .filter((a) => !a.assignments.archived_at)
-                    .map((a) => a.assignments.created_at)
-                    .sort();
-                  const last = dates.at(-1);
                   return (
                     <tr key={s.id}>
                       <td>
@@ -106,8 +98,6 @@ export default async function StudentsPage({ searchParams }: Props) {
                       <td>
                         <StudentTags tags={s.tags} />
                       </td>
-                      <td>{dates.length}</td>
-                      <td className="whitespace-nowrap">{last && formatDate(last)}</td>
                       <td className="min-w-36">
                         <StudentActions
                           small

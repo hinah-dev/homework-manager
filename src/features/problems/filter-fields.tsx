@@ -27,6 +27,7 @@ export function FilterFields({
         <input
           className="field col-span-2 sm:col-span-1"
           type="search"
+          autoComplete="off"
           aria-label="キーワード"
           placeholder="番号（No.1）、題名、参考元、問題文から探す"
           value={value.q}

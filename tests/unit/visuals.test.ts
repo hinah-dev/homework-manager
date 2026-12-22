@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { buildVarietyPrompt } from "@/features/problems/ai-import";
+import { buildVarietyPrompt, parseAiOutput } from "@/features/problems/ai-import";
 import { insertBlock, visualIds, visualLink } from "@/features/visuals/link";
 import { withPolicy } from "@/features/visuals/policy";
-import { buildVisualPrompt, extractHtml } from "@/features/visuals/prompt";
+import { buildVisualPrompt, extractHtml, takeVisuals } from "@/features/visuals/prompt";
 
 const id = "0b6f1c1e-3c55-4a7e-9d50-3f5e0c1f2a3b";
 
@@ -46,4 +46,18 @@ test("違う型の問題を作るプロンプトに、今ある問題と難易�
   expect(prompt).toContain(
     "## No.3 留数\n科目: 数学、単元: 複素関数、難易度: 4、タグ: 編入\n積分を求めよ。",
   );
+});
+
+test("AIの解答の途中にあるHTMLを、その場所のリンクに置き換える", () => {
+  const html =
+    "<!doctype html><html><head><title>傾き</title></head><script>`【解答】`</script></html>";
+  for (const figure of [html, `\`\`\`html\n${html}\n\`\`\``]) {
+    const { rest, visuals } = takeVisuals(
+      `\`\`\`\n【解答】\n1. 傾きを見る。\n${figure}\n2. 接線を引く。\n\`\`\``,
+    );
+    expect(visuals).toMatchObject([{ title: "傾き", html }]);
+    expect(parseAiOutput(rest)).toEqual({
+      solution: `1. 傾きを見る。\n\n${visualLink(visuals[0].id, "傾き")}\n\n2. 接線を引く。`,
+    });
+  }
 });

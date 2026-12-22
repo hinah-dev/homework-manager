@@ -35,7 +35,7 @@ export function StudentForm({
     null,
   );
   return (
-    <form action={action} className="max-w-3xl space-y-5">
+    <form action={action} autoComplete="off" className="max-w-3xl space-y-5">
       <label className="block">
         <span className="label">名前</span>
         <input

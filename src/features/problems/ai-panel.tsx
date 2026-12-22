@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { takeVisuals } from "@/features/visuals/prompt";
+import { createClient } from "@/lib/supabase/client";
 import type { ProblemInput } from "./actions";
 import {
   buildPrompt,
@@ -31,9 +33,11 @@ export function AiPanel({
   const [open, setOpen] = useState(() => localStorage.getItem(CLOSED_KEY) === null);
   const [extra, setExtra] = useState(() => localStorage.getItem(EXTRA_KEY) ?? "");
   const [output, setOutput] = useState("");
+  const [loading, setLoading] = useState(false);
   const [similar, setSimilar] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const known = { units, tags, extra };
+  const [visual, setVisual] = useState(false);
+  const known = { units, tags, extra, visual };
   const prompt = buildPrompt(known);
   const hasBody = input.body.trim() !== "";
 
@@ -56,19 +60,35 @@ export function AiPanel({
         }),
     );
 
-  function load(accept: (input: Partial<ProblemInput>) => void) {
-    const parsed = parseAiOutput(output);
+  async function load(accept: (input: Partial<ProblemInput>) => void) {
+    const { rest, visuals } = takeVisuals(output);
+    const parsed = parseAiOutput(rest);
     if (!parsed) {
       return setMessage({
         error: true,
         text: "【題名】や【解答】の見出しが見つかりません。返ってきた文の全体を貼り付けてください。",
       });
     }
+    if (visuals.length > 0) {
+      setLoading(true);
+      const { error } = await createClient().from("visuals").insert(visuals);
+      setLoading(false);
+      if (error) {
+        return setMessage({
+          error: true,
+          text: "動かせる図を登録できなかったため、取り込みませんでした。もう一度押してください。",
+        });
+      }
+    }
     accept(parsed);
     setOutput("");
     setMessage({
       error: false,
-      text: "取り込みました。AIの書き起こしと解答は間違うことがあるので、確かめてから保存してください。",
+      text: `取り込みました。AIの書き起こしと解答は間違うことがあるので、確かめてから保存してください。${
+        visuals.length > 0
+          ? `動かせる図も${visuals.length}つ公開しました。解答の欄の下にある「開く」で、動きを確かめてください。`
+          : ""
+      }`,
     });
   }
 
@@ -118,8 +138,23 @@ export function AiPanel({
                 </button>
               )}
             </div>
+            <label className="flex items-start gap-1.5">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={visual}
+                onChange={(e) => setVisual(e.target.checked)}
+              />
+              <span>
+                解答の途中に、動かせる図（HTML）を入れてもらう
+                <span className="hint block">
+                  場所や内容を決めたいときは、上の欄に「(1) の解説に、a
+                  を動かせるグラフを入れる」のように書きます。
+                </span>
+              </span>
+            </label>
             <p className="hint">
-              下のどのプロンプトにも入ります。この端末に残り、ほかの問題でも使われます。
+              下のどのプロンプトにも入ります。上の欄の文はこの端末に残り、ほかの問題でも使われます。
             </p>
           </div>
           <div className="space-y-2">
@@ -150,7 +185,7 @@ export function AiPanel({
                     onClick={() => {
                       setSimilar(false);
                       void copy(
-                        buildSolutionPrompt(input.body, extra),
+                        buildSolutionPrompt(input.body, known),
                         "下の問題文を入れたプロンプトをコピーしました。このまま送れます。",
                       );
                     }}
@@ -203,8 +238,8 @@ export function AiPanel({
             <button
               type="button"
               className={`btn ${similar ? "" : "btn-main"}`}
-              disabled={!output.trim()}
-              onClick={() => load(onImport)}
+              disabled={loading || !output.trim()}
+              onClick={() => void load(onImport)}
             >
               {hasBody ? "この問題に取り込む" : "取り込む"}
             </button>
@@ -212,8 +247,8 @@ export function AiPanel({
               <button
                 type="button"
                 className={`btn ${similar ? "btn-main" : ""}`}
-                disabled={!output.trim()}
-                onClick={() => load(onImportAsNew)}
+                disabled={loading || !output.trim()}
+                onClick={() => void load(onImportAsNew)}
               >
                 新しい問題として取り込む
               </button>

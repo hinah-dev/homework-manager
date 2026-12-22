@@ -1,7 +1,15 @@
 import type { ProblemInput } from "./actions";
+import { normalizeMath } from "@/components/content/math";
+import { visualRules } from "@/features/visuals/rules";
 import { isPresetTag, unique } from "./filter";
 
-type Known = { units: { subject: string; unit: string }[]; tags: string[]; extra?: string };
+/** 教師がプロンプトに足す指示 */
+type Requests = {
+  extra?: string;
+  /** 解答の途中に、動かせる図（HTML）を入れてもらうか */
+  visual?: boolean;
+};
+type Known = { units: { subject: string; unit: string }[]; tags: string[] } & Requests;
 type Original = Pick<ProblemInput, "subject" | "unit" | "difficulty" | "body" | "solution">;
 
 const WRITING_RULES = `- 数式はLaTeXで書く。文中の数式は $x^2$ のように $ で囲む。
@@ -45,15 +53,25 @@ const OUTPUT_FORMAT = `全体を1つのコードブロックに入れ、コー�
 /** 自由に書いた指示を端末に残すときの名前 */
 export const EXTRA_KEY = "ai-extra";
 
+const VISUAL_SECTION = `
+# 動かせる図
+- 【解答】の中で、動かして見ると最も理解が深まる所に、HTMLで作った図を入れる。入れる場所や内容が「特別な指示」にあれば、それに従う。
+- 図は、それを説明する文のすぐ下の行に、HTMLをそのまま書く。\`\`\` では囲まない。
+- 値を変えられる量にはスライダーを付け、今の値を表示する。立体や曲面は3Dで描き、指やマウスで回せるようにする。
+- 初めに表示する状態は、この問題の値と条件にする。どこを見て何を動かすと何が分かるかを、図の中に3文以内で書く。
+${visualRules(true)}
+`;
+
 /** 自由に書いた指示。ほかの指示と食い違うときは、こちらに従ってもらう */
-const extraSection = (extra = "") =>
-  extra.trim()
+const requestSections = ({ extra = "", visual = false }: Requests) =>
+  (visual ? VISUAL_SECTION : "") +
+  (extra.trim()
     ? `
 # 特別な指示
 出力の形式と数式の書き方は変えずに、次の指示をほかの指示より優先してください。
 ${extra.trim()}
 `
-    : "";
+    : "");
 
 /** 登録した画像は AI からは見えないので、図があることだけを伝える */
 export const withoutImages = (text: string) =>
@@ -113,11 +131,11 @@ ${FIGURE_RULES}
 
 # 守ること
 - 問題文と数値を変えない。読み取れない所は「［判読できません］」と書く。
-${extraSection(known.extra)}`;
+${requestSections(known)}`;
 }
 
 /** 登録済みの問題に、解答だけを付けてもらう指示文 */
-export function buildSolutionPrompt(body: string, extra?: string): string {
+export function buildSolutionPrompt(body: string, requests: Requests = {}): string {
   return `次の問題を解いて、解答を下の形式で出力してください。
 
 # 出力の形式
@@ -134,7 +152,7 @@ ${SOLUTION_RULES}
 
 # 図の書き方
 ${FIGURE_RULES}
-${extraSection(extra)}
+${requestSections(requests)}
 # 問題
 ${withoutImages(body)}
 `;
@@ -165,7 +183,7 @@ ${solution.trim() ? "- 元の解答を手本にし、方針の立て方、式変
 
 # 図の書き方
 ${FIGURE_RULES}
-${extraSection(known.extra)}
+${requestSections(known)}
 # 元の問題（科目: ${subject}、単元: ${unit}${difficulty ? `、難易度: ${difficulty}` : ""}）
 ${withoutImages(body)}
 ${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
@@ -204,7 +222,7 @@ ${SOLUTION_RULES}
 
 # 図の書き方
 ${FIGURE_RULES}
-${extraSection(known.extra)}
+${requestSections(known)}
 # 今ある問題
 ${problems
   .map(
@@ -225,12 +243,6 @@ const FIELDS = {
   問題文: "body",
   解答: "solution",
 } as const;
-
-/** \\( \\) や \\[ \\] で書かれた数式を、アプリの記法 ($ と $$) に直す */
-const normalizeMath = (text: string) =>
-  text
-    .replace(/(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]/g, (_, tex: string) => `\n$$\n${tex.trim()}\n$$\n`)
-    .replace(/(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g, (_, tex: string) => `$${tex.trim()}$`);
 
 /** AI の出力を読み取る。見出しが1つもなければ null */
 export function parseAiOutput(text: string): Partial<ProblemInput> | null {
@@ -260,7 +272,9 @@ export function parseAiOutput(text: string): Partial<ProblemInput> | null {
     } else if (field === "tags") {
       result.tags = unique(content.split(/[,、，\n]/).map((t) => t.trim())).filter(Boolean);
     } else if (field === "body" || field === "solution") {
-      result[field] = normalizeMath(content).trim();
+      result[field] = normalizeMath(content)
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
     } else {
       result[field] = content.split("\n")[0].trim();
     }

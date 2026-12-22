@@ -35,6 +35,7 @@ export function TagInput({
         <span className="label">{name}（Enterか「、」で追加）</span>
         <input
           className="field"
+          autoComplete="off"
           placeholder={placeholder}
           value={text}
           onChange={(e) => {

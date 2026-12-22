@@ -135,7 +135,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
             <p>
               先に
               <Link className="link" href="/students">
-                生徒登録
+                生徒管理
               </Link>
               で生徒を登録してください。
             </p>
@@ -215,6 +215,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
       </div>
 
       <form
+        autoComplete="off"
         className="card space-y-5 self-start lg:sticky lg:top-4"
         onSubmit={(e) => {
           e.preventDefault();

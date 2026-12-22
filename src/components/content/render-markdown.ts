@@ -8,6 +8,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { SKIP, visit } from "unist-util-visit";
 import { rehypeFigures } from "./figure";
+import { normalizeMath } from "./math";
 import { LIST_OFFSET, normalizeOutline } from "./outline";
 
 /** 本文中で画像を指す記法。`![図1](img:ファイル名)` */
@@ -22,14 +23,6 @@ const katexOptions = {
   // 共通テスト風の解答欄。$\ans{アイ}$ と書く
   macros: { "\\ans": "\\boxed{\\,\\textsf{\\textbf{#1}}\\,}" },
 };
-
-/** `$$ ... $$` を1行で書いたときも、別行立ての数式として扱う */
-function normalizeDisplayMath(markdown: string) {
-  return markdown.replace(
-    /^([ \t]*)\$\$(?!\$)[ \t]*(\S.*?)[ \t]*\$\$[ \t]*$/gm,
-    (_, indent: string, tex: string) => `${indent}$$$$\n${indent}${tex}\n${indent}$$$$`,
-  );
-}
 
 /**
  * 「2. 1. で得られた式」は、Markdown では小問の中の小問になり「(2) (i) で得られた式」と出てしまう。
@@ -163,10 +156,7 @@ export function renderMarkdown(
       .use(rehypeGlueMath)
       .use(rehypeStringify)
       .processSync(
-        normalizeOutline(
-          normalizeFigures(normalizeReferences(normalizeDisplayMath(markdown))),
-          solution,
-        ),
+        normalizeOutline(normalizeFigures(normalizeReferences(normalizeMath(markdown))), solution),
       ),
   );
 }

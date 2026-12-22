@@ -1,6 +1,6 @@
 import "server-only";
 import { fetchAll, type Supabase } from "@/lib/supabase/server";
-import { rankTags, SCHOOL_PREFIX, schoolName, unique } from "./filter";
+import { rankTags, SCHOOL_PREFIX, unique } from "./filter";
 import type { ProblemSource } from "./source";
 
 export type ProblemRow = ProblemSource & {
@@ -56,14 +56,12 @@ export async function listUnits(supabase: Supabase) {
 }
 
 /**
- * 入力候補に出す、これまでに付けたタグと参考元の学校。
+ * 入力候補に出す、これまでに付けたタグと担当科目。
  * 志望校は、問題と生徒のどちらに付けたものも、両方の候補に出す。
  */
 export async function listCandidates(supabase: Supabase) {
   const [problems, students] = await Promise.all([
-    fetchAll((from, to) =>
-      supabase.from("problems").select("tags, source_school").order("id").range(from, to),
-    ),
+    fetchAll((from, to) => supabase.from("problems").select("tags").order("id").range(from, to)),
     fetchAll((from, to) =>
       supabase.from("students").select("tags, teaching_subjects").order("id").range(from, to),
     ),
@@ -76,9 +74,5 @@ export async function listCandidates(supabase: Supabase) {
     problemTags: [...schools, ...problemTags.filter((t) => !isSchool(t))],
     studentTags: [...schools, ...studentTags.filter((t) => !isSchool(t))],
     teachingSubjects: unique(students.flatMap((s) => s.teaching_subjects)),
-    sourceSchools: unique([
-      ...problems.map((p) => p.source_school).filter(Boolean),
-      ...schools.map(schoolName),
-    ]),
   };
 }

@@ -32,7 +32,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const issued = assignments.filter((a) => !a.trashed && a.students.some((s) => s.id === id));
   return (
     <div className="space-y-5">
-      <BackLink href="/students">生徒登録</BackLink>
+      <BackLink href="/students">生徒管理</BackLink>
       <div className="flex items-center justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="title">{student.data.display_name}</h1>

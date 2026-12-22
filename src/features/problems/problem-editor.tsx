@@ -39,7 +39,6 @@ type Props = {
   trashed?: boolean;
   units: { subject: string; unit: string }[];
   tags: string[];
-  sourceSchools: string[];
 };
 
 export function ProblemEditor(props: Props) {
@@ -53,7 +52,6 @@ function Editor({
   trashed = false,
   units,
   tags,
-  sourceSchools,
 }: Props) {
   const router = useRouter();
   const draft = useDraft(id ? `problem:${id}` : newDraftKey(draftName), initial);
@@ -120,6 +118,7 @@ function Editor({
 
   return (
     <form
+      autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -172,33 +171,19 @@ function Editor({
               <span className="label">科目</span>
               <input
                 className="field"
-                list="subjects"
                 value={input.subject}
                 onChange={(e) => set({ subject: e.target.value })}
                 required
               />
-              <datalist id="subjects">
-                {unique(units.map((u) => u.subject)).map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
             </label>
             <label>
               <span className="label">単元</span>
               <input
                 className="field"
-                list="units"
                 value={input.unit}
                 onChange={(e) => set({ unit: e.target.value })}
                 required
               />
-              <datalist id="units">
-                {units
-                  .filter((u) => u.subject === input.subject)
-                  .map((u) => (
-                    <option key={u.unit} value={u.unit} />
-                  ))}
-              </datalist>
             </label>
             <label>
               <span className="label">難易度</span>
@@ -217,7 +202,19 @@ function Editor({
             </label>
           </div>
 
-          <SourceField value={input} schools={sourceSchools} onChange={set} />
+          <Candidates
+            name="科目"
+            value={input.subject}
+            candidates={unique(units.map((u) => u.subject))}
+            onPick={(subject) => set({ subject })}
+          />
+          <Candidates
+            name="単元"
+            value={input.unit}
+            candidates={units.filter((u) => u.subject === input.subject).map((u) => u.unit)}
+            onPick={(unit) => set({ unit })}
+          />
+          <SourceField value={input} onChange={set} />
           <TagField value={input.tags} candidates={tags} onChange={(tags) => set({ tags })} />
         </section>
 
@@ -287,14 +284,37 @@ function Editor({
   );
 }
 
+/** 登録済みの科目や単元。表記がそろうよう、まだ書いていないときだけ、欄の外にボタンで出す */
+function Candidates({
+  name,
+  value,
+  candidates,
+  onPick,
+}: {
+  name: string;
+  value: string;
+  candidates: string[];
+  onPick: (value: string) => void;
+}) {
+  if (value.trim() || candidates.length === 0) return null;
+  return (
+    <div role="group" aria-label={`登録済みの${name}`} className="flex flex-wrap gap-1.5">
+      <span className="hint py-1">登録済みの{name}</span>
+      {candidates.map((c) => (
+        <button key={c} type="button" className="chip" onClick={() => onPick(c)}>
+          {c}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** 参考にした過去問や問題集。学校を入れると、年度と書き方を選べる */
 function SourceField({
   value,
-  schools,
   onChange,
 }: {
   value: ProblemInput;
-  schools: string[];
   onChange: (patch: Partial<ProblemInput>) => void;
 }) {
   const label = sourceLabel(value);
@@ -306,7 +326,6 @@ function SourceField({
           className="field w-52"
           aria-label="参考元の学校"
           placeholder="例: 東大"
-          list="source-schools"
           value={value.sourceSchool}
           onChange={(e) =>
             onChange(
@@ -316,11 +335,6 @@ function SourceField({
             )
           }
         />
-        <datalist id="source-schools">
-          {schools.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
         {label && (
           <>
             <label className="flex items-center gap-1.5">
