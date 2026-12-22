@@ -163,6 +163,7 @@ export type Database = {
       };
       assignments: {
         Row: {
+          closed_at: string | null;
           created_at: string;
           due_on: string | null;
           id: string;
@@ -170,12 +171,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          closed_at?: string | null;
           created_at?: string;
           due_on?: string | null;
           id?: string;
           title: string;
         };
         Update: {
+          closed_at?: string | null;
           created_at?: string;
           due_on?: string | null;
           id?: string;
@@ -456,6 +459,19 @@ export type Database = {
         Returns: undefined;
       };
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
+      delete_assignments: { Args: { p_ids: string[] }; Returns: string[] };
+      delete_student: { Args: { p_id: string }; Returns: string[] };
+      set_assignment_closed: { Args: { p_closed: boolean; p_id: string }; Returns: undefined };
+      update_assignment: {
+        Args: {
+          p_due_on?: string;
+          p_id: string;
+          p_pdfs: Json;
+          p_problem_ids: string[];
+          p_title: string;
+        };
+        Returns: string[];
+      };
       published_visual: { Args: { p_id: string }; Returns: string | null };
       purge_problems: { Args: { p_ids: string[] }; Returns: undefined };
       save_problem: {

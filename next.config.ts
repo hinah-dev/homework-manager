@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
   // PDF を作る処理は、これらのファイルを実行時に読む
   outputFileTracingIncludes: {
-    "/assignments/new": [
+    "/assignments/{new,*/edit}": [
       "./node_modules/@sparticuz/chromium/bin/**",
       "./node_modules/katex/dist/katex.min.css",
       "./node_modules/katex/dist/fonts/*.woff2",

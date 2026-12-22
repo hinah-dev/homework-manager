@@ -8,7 +8,6 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { SKIP, visit } from "unist-util-visit";
 import { rehypeFigures } from "./figure";
-import { qrCode } from "./qr";
 import { LIST_OFFSET, normalizeOutline } from "./outline";
 
 /** 本文中で画像を指す記法。`![図1](img:ファイル名)` */
@@ -81,7 +80,6 @@ function rehypeSafeUrls(options: { imageBase: string; siteUrl: string }) {
         const url = `${options.siteUrl}/v/${visual[1]}`;
         node.properties = { className: ["visual"], href: url, target: "_blank", rel: ["noopener"] };
         node.children = [
-          qrCode(url),
           {
             type: "element",
             tagName: "span",
@@ -89,7 +87,7 @@ function rehypeSafeUrls(options: { imageBase: string; siteUrl: string }) {
             children: [
               { type: "element", tagName: "b", properties: {}, children: node.children },
               { type: "element", tagName: "br", properties: {}, children: [] },
-              { type: "text", value: "QRコードを読み取るか，ここを押すと開きます。" },
+              { type: "text", value: "ここを押すと開きます。" },
             ],
           },
         ];

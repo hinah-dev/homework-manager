@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { removePdfs } from "@/features/assignments/remove-pdfs";
 import { isCourse } from "./course";
 
 export async function saveStudent(
@@ -41,4 +42,17 @@ export async function saveStudent(
   }
   revalidatePath("/", "layout");
   redirect(`/students/${data.id}`);
+}
+
+/** 生徒と、その生徒に出した宿題、PDF、理解度の記録を消し、一覧へ戻る */
+export async function deleteStudent(id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: paths, error } = await supabase.rpc("delete_student", { p_id: id });
+  if (error) {
+    console.error("deleteStudent", error);
+    return false;
+  }
+  await removePdfs(supabase, paths);
+  revalidatePath("/", "layout");
+  redirect("/students");
 }

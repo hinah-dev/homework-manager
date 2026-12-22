@@ -17,9 +17,8 @@ export const CONTENT_CSS = `
 .content img { display: block; max-width: 80%; max-height: 90mm; margin: 4mm auto; }
 .content svg.figure { display: block; width: 90mm; max-width: 100%; max-height: 80mm; margin: 4mm auto; break-inside: avoid; overflow: visible; font: 12px "Noto Serif JP", serif; }
 .content p:has(> .visual) { text-indent: 0; }
-.content .visual { display: flex; align-items: center; gap: 4mm; margin: 3mm 0; padding: 2mm 4mm; border: .25mm solid #000; break-inside: avoid; color: #000; font-size: 9pt; line-height: 1.7; text-align: left; text-decoration: none; }
+.content .visual { display: block; margin: 3mm 0; padding: 2mm 4mm; border: .25mm solid #000; break-inside: avoid; color: #000; font-size: 9pt; line-height: 1.7; text-align: left; text-decoration: none; }
 .content .visual b { font: 700 10.5pt/1.7 "Noto Sans JP", sans-serif; }
-.content .visual svg { flex: none; width: 21mm; height: 21mm; }
 .content table { margin: 4mm auto; border-collapse: collapse; }
 .content :is(th, td) { padding: 1mm 4mm; border: .25mm solid #000; font-weight: 400; }
 .content blockquote { margin: 3mm 0; padding: 2.5mm 4mm; border: .25mm solid #000; }

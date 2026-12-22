@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { sourceLabel } from "@/features/problems/source";
 import { getCover } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
 import { generatePdfs } from "@/lib/pdf/generate";
 import { createClient } from "@/lib/supabase/server";
+import { getAssignment } from "./queries";
+import { removePdfs } from "./remove-pdfs";
 import type { Understanding } from "./understanding";
 
 export type AssignmentInput = {
@@ -17,15 +20,19 @@ export type AssignmentInput = {
   onePerPage: boolean;
 };
 
-/** 1人の生徒に出すPDFを作って保存し、宿題として履歴に残す */
-export async function createAssignment(
+/**
+ * 1人の生徒に出すPDFを作って保存し、宿題として記録する。
+ * editing に宿題の番号を渡すと、その宿題の内容とPDFを置き換える
+ */
+export async function saveAssignment(
   input: AssignmentInput,
+  editing?: string,
 ): Promise<{ id: string } | { error: string }> {
   if (!input.title.trim() || !input.studentId || input.problemIds.length === 0) {
     return { error: "宿題名を入力し、生徒と問題を1つ以上選んでください。" };
   }
   const supabase = await createClient();
-  const [{ data: problems, error }, { data: student, error: studentError }, cover] =
+  const [{ data: problems, error }, { data: student, error: studentError }, cover, before] =
     await Promise.all([
       supabase
         .from("problems")
@@ -34,19 +41,23 @@ export async function createAssignment(
         .is("archived_at", null),
       supabase.from("students").select("display_name").eq("id", input.studentId).maybeSingle(),
       getCover(supabase),
+      editing ? getAssignment(supabase, editing) : null,
     ]);
   if (error || studentError) {
-    console.error("createAssignment: load", error ?? studentError);
+    console.error("saveAssignment: load", error ?? studentError);
     return { error: "問題か生徒を読み込めませんでした。" };
   }
   if (!student) return { error: "選んだ生徒が見つかりません。画面を読み込み直してください。" };
+  if (editing && !before) return { error: "この宿題は見つかりません。すでに削除されています。" };
   const byId = new Map(problems.map((p) => [p.id, p]));
   const ordered = input.problemIds.flatMap((id) => byId.get(id) ?? []);
   if (ordered.length !== input.problemIds.length) {
     return { error: "選んだ問題が見つかりません。画面を読み込み直してください。" };
   }
 
-  const id = crypto.randomUUID();
+  const id = editing ?? crypto.randomUUID();
+  // 直すときに前のPDFを上書きしないよう、作るたびに別の場所へ置く
+  const folder = `${id}/${crypto.randomUUID()}`;
   const uploaded: string[] = [];
   try {
     const pdfs = await generatePdfs(
@@ -55,7 +66,7 @@ export async function createAssignment(
         studentName: student.display_name,
         dueOn: input.dueOn,
         cover,
-        issuedOn: new Date().toISOString(),
+        issuedOn: before?.createdAt ?? new Date().toISOString(),
         onePerPage: input.onePerPage,
         siteUrl: (await headers()).get("origin") ?? "",
         problems: ordered.map((p) => ({
@@ -77,7 +88,7 @@ export async function createAssignment(
     );
     const paths: Record<string, string> = {};
     for (const kind of PDF_KINDS) {
-      const path = `${id}/${kind}.pdf`;
+      const path = `${folder}/${kind}.pdf`;
       const { error } = await supabase.storage
         .from("pdfs")
         .upload(path, pdfs[kind], { contentType: "application/pdf" });
@@ -85,20 +96,31 @@ export async function createAssignment(
       uploaded.push(path);
       paths[kind] = path;
     }
-    const { error } = await supabase.rpc("create_assignment", {
+    const values = {
       p_id: id,
       p_title: input.title,
       p_due_on: input.dueOn ?? undefined,
       p_problem_ids: input.problemIds,
-      p_student_ids: [input.studentId],
       p_pdfs: paths,
-    });
-    if (error) throw error;
+    };
+    if (editing) {
+      const { data: old, error } = await supabase.rpc("update_assignment", values);
+      if (error) throw error;
+      await removePdfs(supabase, old);
+    } else {
+      const { error } = await supabase.rpc("create_assignment", {
+        ...values,
+        p_student_ids: [input.studentId],
+      });
+      if (error) throw error;
+    }
   } catch (error) {
     if (uploaded.length > 0) await supabase.storage.from("pdfs").remove(uploaded);
     if (error instanceof ContentError) return { error: error.message };
-    console.error("createAssignment", error);
-    return { error: "PDFを作れませんでした。宿題は記録していません。もう一度試してください。" };
+    console.error("saveAssignment", error);
+    return {
+      error: `PDFを作れませんでした。${editing ? "宿題は元のままです。" : "宿題は記録していません。"}もう一度試してください。`,
+    };
   }
   revalidatePath("/", "layout");
   return { id };
@@ -128,4 +150,30 @@ export async function saveResult({
   }
   revalidatePath("/", "layout");
   return null;
+}
+
+/** 授業での取り扱いを終える、または取り扱い中に戻す */
+export async function setClosed(id: string, closed: boolean): Promise<boolean> {
+  const { error } = await (
+    await createClient()
+  ).rpc("set_assignment_closed", { p_id: id, p_closed: closed });
+  if (error) {
+    console.error("setClosed", error);
+    return false;
+  }
+  revalidatePath("/", "layout");
+  return true;
+}
+
+/** 宿題と、そのPDF、理解度の記録を消し、一覧へ戻る */
+export async function deleteAssignment(id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: paths, error } = await supabase.rpc("delete_assignments", { p_ids: [id] });
+  if (error) {
+    console.error("deleteAssignment", error);
+    return false;
+  }
+  await removePdfs(supabase, paths);
+  revalidatePath("/", "layout");
+  redirect("/assignments");
 }

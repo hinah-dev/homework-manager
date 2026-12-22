@@ -7,13 +7,15 @@ export type AssignmentRow = {
   title: string;
   dueOn: string | null;
   createdAt: string;
+  /** 授業での取り扱いが終わったか */
+  closed: boolean;
   students: { id: string; name: string }[];
   problems: { id: string; title: string }[];
   /** 入力した分だけ */
   results: { studentId: string; problemId: string; understanding: Understanding }[];
 };
 
-const COLUMNS = `id, title, due_on, created_at,
+const COLUMNS = `id, title, due_on, created_at, closed_at,
   assignment_students (students (id, display_name), assignment_results (problem_id, understanding)),
   assignment_problems (position, problems (id, title))` as const;
 
@@ -45,6 +47,7 @@ function toRow(row: {
   title: string;
   due_on: string | null;
   created_at: string;
+  closed_at: string | null;
   assignment_students: {
     students: { id: string; display_name: string };
     assignment_results: { problem_id: string; understanding: string }[];
@@ -56,6 +59,7 @@ function toRow(row: {
     title: row.title,
     dueOn: row.due_on,
     createdAt: row.created_at,
+    closed: row.closed_at !== null,
     students: row.assignment_students.map(({ students: s }) => ({
       id: s.id,
       name: s.display_name,

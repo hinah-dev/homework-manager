@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActionButton } from "@/components/action-button";
 import { BackLink } from "@/components/back-link";
 import { AssignmentTable } from "@/features/assignments/assignment-table";
 import { listAssignments } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
 import { unique } from "@/features/problems/filter";
 import { listCandidates, listUnits } from "@/features/problems/queries";
+import { deleteStudent } from "@/features/students/actions";
 import { CourseBadge, StudentTags } from "@/features/students/course";
 import { StudentForm } from "@/features/students/student-form";
 import { formatDate } from "@/lib/format";
@@ -37,11 +39,23 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <h1 className="title">{student.data.display_name}</h1>
           <CourseBadge course={student.data.course} />
         </div>
-        {student.data.is_active && (
-          <Link className="btn btn-main" href={`/assignments/new?student=${id}`}>
-            宿題を作る
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <ActionButton
+            icon="trash"
+            label="生徒を削除"
+            confirmMessage={`${self.name}さんを削除します。${
+              issued.length > 0
+                ? `出した宿題${issued.length}件と、そのPDF、理解度の記録も消えます。`
+                : ""
+            }元には戻せません。\n指導が終わっただけなら、「登録内容を変更する」で「指導中」を外すと記録を残せます。\n\n削除しますか？`}
+            action={deleteStudent.bind(null, id)}
+          />
+          {student.data.is_active && (
+            <Link className="btn btn-main" href={`/assignments/new?student=${id}`}>
+              宿題を作る
+            </Link>
+          )}
+        </div>
       </div>
       <section className="card space-y-4">
         <h2 className="card-title">基本情報</h2>

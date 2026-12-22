@@ -106,7 +106,7 @@ describe("履歴", () => {
     expect(issued.data).toHaveLength(2);
   });
 
-  test("教師でも書き換えたり消したりできない", async () => {
+  test("教師でも、表を直接には書き換えたり消したりできない", async () => {
     await teacher.from("assignments").update({ title: "x" }).eq("id", assignment);
     await teacher.from("assignment_pdfs").delete().eq("assignment_id", assignment);
     await teacher.from("assignments").delete().eq("id", assignment);
@@ -301,4 +301,87 @@ test("公開中の図だけを、番号を知っている人がログインせ�
   expect(attack.data ?? []).toEqual([]);
   await teacher.from("visuals").update({ published: false }).eq("id", data.id).throwOnError();
   expect(await read()).toBeNull();
+});
+
+describe("宿題と生徒の編集と削除", () => {
+  const id = crypto.randomUUID();
+  const [oldPdf, newPdf] = [`${id}/1/problems.pdf`, `${id}/2/problems.pdf`];
+  let person: string;
+  const understanding = async () =>
+    (await teacher.from("assignment_results").select("problem_id").eq("assignment_id", id)).data;
+
+  beforeAll(async () => {
+    const { data } = await teacher
+      .from("students")
+      .insert({ display_name: "T" })
+      .select("id")
+      .single()
+      .throwOnError();
+    person = data.id;
+    await teacher.storage.from("pdfs").upload(oldPdf, pdf);
+    await teacher.storage.from("pdfs").upload(newPdf, pdf);
+    await teacher
+      .rpc("create_assignment", {
+        p_id: id,
+        p_title: "前",
+        p_problem_ids: problems,
+        p_student_ids: [person],
+        p_pdfs: { problems: oldPdf },
+      })
+      .throwOnError();
+    await teacher
+      .from("assignment_results")
+      .insert(
+        problems.map((problem_id) => ({
+          ...{ assignment_id: id, student_id: person, problem_id },
+          understanding: "clear",
+        })),
+      )
+      .throwOnError();
+  });
+
+  test("教師でなければ、直すことも消すこともできない", async () => {
+    const values = { p_id: id, p_title: "x", p_problem_ids: problems, p_pdfs: {} };
+    for (const { error } of [
+      await outsider.rpc("update_assignment", values),
+      await outsider.rpc("set_assignment_closed", { p_id: id, p_closed: true }),
+      await outsider.rpc("delete_assignments", { p_ids: [id] }),
+      await outsider.rpc("delete_student", { p_id: person }),
+      await anonymous().rpc("delete_student", { p_id: person }),
+    ]) {
+      expect(error?.code).toBe("42501");
+    }
+  });
+
+  test("問題を入れ替えて並べ直しても、続けて出す問題の理解度は残る", async () => {
+    const added = await saveProblem("P3");
+    const { data: old } = await teacher
+      .rpc("update_assignment", {
+        p_id: id,
+        p_title: "後",
+        p_problem_ids: [added, problems[0]],
+        p_pdfs: { problems: newPdf },
+      })
+      .throwOnError();
+    expect(old).toEqual([oldPdf]);
+    const { data } = await teacher
+      .from("assignment_problems")
+      .select("problem_id")
+      .eq("assignment_id", id)
+      .order("position");
+    expect(data?.map((p) => p.problem_id)).toEqual([added, problems[0]]);
+    expect(await understanding()).toEqual([{ problem_id: problems[0] }]);
+    await teacher.storage.from("pdfs").remove([oldPdf]);
+    expect((await admin.storage.from("pdfs").download(oldPdf)).error).not.toBeNull();
+  });
+
+  test("生徒を消すと、その生徒の宿題も消え、ほかの宿題と問題は残る", async () => {
+    const { data: paths } = await teacher.rpc("delete_student", { p_id: person }).throwOnError();
+    expect(paths).toEqual([newPdf]);
+    expect(await understanding()).toEqual([]);
+    const ids = [id, assignment];
+    const left = await admin.from("assignments").select("id").in("id", ids);
+    expect(left.data).toEqual([{ id: assignment }]);
+    expect((await admin.from("problems").select("id").in("id", problems)).data).toHaveLength(2);
+  });
 });

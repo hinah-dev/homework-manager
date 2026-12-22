@@ -15,7 +15,7 @@ import { CourseBadge, courseBorder } from "@/features/students/course";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated } from "@/lib/draft";
 import { formatDate } from "@/lib/format";
-import { createAssignment } from "./actions";
+import { saveAssignment } from "./actions";
 import { downloadPdfs } from "./pdf-downloads";
 
 type Props = {
@@ -25,7 +25,9 @@ type Props = {
   /** 表紙に載せる本名を登録してあるか */
   named: boolean;
   issued: { studentId: string; problemId: string; lastIssuedAt: string }[];
-  initial: { title: string | null; studentIds: string[]; problemIds: string[] };
+  /** 直す宿題の番号。なければ新しく作る */
+  editing?: string;
+  initial: { title: string | null; dueOn?: string; studentIds: string[]; problemIds: string[] };
 };
 
 /** 例: 宿題（12月22日出題） */
@@ -38,9 +40,9 @@ export function Composer(props: Props) {
   return useHydrated() ? <Form {...props} /> : <Loading />;
 }
 
-function Form({ draftKey, students, problems, named, issued, initial }: Props) {
+function Form({ draftKey, students, problems, named, issued, editing, initial }: Props) {
   const router = useRouter();
-  const draft = useDraft(`assignment:${draftKey}`, { ...initial, dueOn: "", onePerPage: false });
+  const draft = useDraft(`assignment:${draftKey}`, { dueOn: "", onePerPage: false, ...initial });
   const { dueOn, onePerPage } = draft.value;
   // 書きかけている間に消えた生徒や、ゴミ箱に移した問題は外す
   const studentIds = draft.value.studentIds.filter((id) => students.some((s) => s.id === id));
@@ -85,13 +87,16 @@ function Form({ draftKey, students, problems, named, issued, initial }: Props) {
       for (const [i, studentId] of studentIds.entries()) {
         const studentName = students.find((s) => s.id === studentId)!.name;
         setProgress(studentIds.length > 1 ? `（${i + 1}/${studentIds.length}人）` : "");
-        const result = await createAssignment({
-          title,
-          dueOn: dueOn || null,
-          studentId,
-          problemIds,
-          onePerPage,
-        }).catch(() => ({
+        const result = await saveAssignment(
+          {
+            title,
+            dueOn: dueOn || null,
+            studentId,
+            problemIds,
+            onePerPage,
+          },
+          editing,
+        ).catch(() => ({
           error:
             "通信が途切れました。宿題管理に宿題ができていないか確認してから、もう一度試してください。",
         }));
@@ -124,7 +129,7 @@ function Form({ draftKey, students, problems, named, issued, initial }: Props) {
           <legend className="sr-only">生徒</legend>
           <h2 className="card-title mb-4 flex items-center gap-2">
             <span className="step">1</span>
-            生徒を選ぶ
+            {editing ? "生徒（変えられません）" : "生徒を選ぶ"}
           </h2>
           {students.length === 0 && (
             <p>
@@ -144,11 +149,12 @@ function Form({ draftKey, students, problems, named, issued, initial }: Props) {
                 <input
                   type="checkbox"
                   className="size-4"
+                  disabled={editing !== undefined}
                   checked={studentIds.includes(s.id)}
                   onChange={() => setStudentIds(toggle(studentIds, s.id))}
                 />
                 {s.name}
-                <CourseBadge course={s.course} />
+                {!editing && <CourseBadge course={s.course} />}
               </label>
             ))}
           </div>
@@ -217,7 +223,7 @@ function Form({ draftKey, students, problems, named, issued, initial }: Props) {
       >
         <h2 className="card-title flex items-center gap-2">
           <span className="step">3</span>
-          確かめて作る
+          {editing ? "確かめて保存する" : "確かめて作る"}
         </h2>
         <label className="block">
           <span className="label">宿題名（PDFの表題になります）</span>
@@ -321,12 +327,18 @@ function Form({ draftKey, students, problems, named, issued, initial }: Props) {
           disabled={pending || !title.trim() || studentIds.length === 0 || problemIds.length === 0}
         >
           {pending && <Spinner />}
-          {pending ? `PDFを作っています…${progress}` : "PDFを作る"}
+          {pending
+            ? `PDFを作っています…${progress}`
+            : editing
+              ? "保存してPDFを作り直す"
+              : "PDFを作る"}
         </button>
         <p className="hint">
-          {studentIds.length > 1
-            ? `${studentIds.length}人それぞれの氏名を入れて、宿題と回答のPDFを作ります。`
-            : "生徒の氏名を入れた、宿題と回答のPDFを作ります。"}
+          {editing
+            ? "PDFは、問題の今の内容で作り直します。前のPDFは消えます。続けて出す問題の理解度は残ります。"
+            : studentIds.length > 1
+              ? `${studentIds.length}人それぞれの氏名を入れて、宿題と回答のPDFを作ります。`
+              : "生徒の氏名を入れた、宿題と回答のPDFを作ります。"}
         </p>
       </form>
     </div>

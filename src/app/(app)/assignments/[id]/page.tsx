@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { AssignmentActions } from "@/features/assignments/assignment-actions";
 import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
@@ -20,11 +21,15 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
     <div className="max-w-3xl space-y-5">
       <div className="space-y-2">
         <BackLink href="/assignments">宿題管理</BackLink>
-        <h1 className="title">{assignment.title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="title">{assignment.title}</h1>
+          {assignment.closed && <span className="badge">取り扱い終了</span>}
+        </div>
         <p>
           作成 {formatDateTime(assignment.createdAt)}
           {assignment.dueOn && `　提出期限 ${formatDay(assignment.dueOn)}`}
         </p>
+        <AssignmentActions assignment={assignment} />
       </div>
       <section className="card space-y-4">
         <h2 className="card-title">PDFのダウンロード</h2>
@@ -34,7 +39,9 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
             <PdfDownloads assignmentId={id} studentName={s.name} issuedAt={assignment.createdAt} />
           </div>
         ))}
-        <p className="hint">後から問題を直しても、このPDFは作ったときの内容のままです。</p>
+        <p className="hint">
+          後から問題を直しても、このPDFは作ったときの内容のままです。「編集」から保存し直すと、今の内容で作り直します。
+        </p>
       </section>
       {assignment.students.map((s) => (
         <section key={s.id} className="card space-y-3">

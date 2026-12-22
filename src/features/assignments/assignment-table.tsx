@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatDate, formatDay } from "@/lib/format";
+import { AssignmentActions } from "./assignment-actions";
 import { PdfDownloads } from "./pdf-downloads";
 import type { AssignmentRow } from "./queries";
 import { UNDERSTANDING, UNDERSTANDING_KEYS } from "./understanding";
@@ -36,7 +37,7 @@ export function AssignmentTable({
   /** 1人の生徒の履歴として見せるときの、その生徒 */
   student?: { id: string; name: string };
 }) {
-  if (assignments.length === 0) return <p>まだ宿題を出していません。</p>;
+  if (assignments.length === 0) return <p>宿題はありません。</p>;
   return (
     <div className="overflow-x-auto">
       <table className="list">
@@ -48,6 +49,7 @@ export function AssignmentTable({
             <th>理解度</th>
             <th>期限</th>
             <th>PDF</th>
+            {!student && <th>操作</th>}
           </tr>
         </thead>
         <tbody>
@@ -58,6 +60,7 @@ export function AssignmentTable({
                 <Link className="link" href={`/assignments/${a.id}`}>
                   {a.title}
                 </Link>
+                {student && a.closed && <span className="badge ml-2">取り扱い終了</span>}
               </td>
               <td>
                 {student
@@ -82,6 +85,11 @@ export function AssignmentTable({
                   </Link>
                 )}
               </td>
+              {!student && (
+                <td className="min-w-52">
+                  <AssignmentActions small assignment={a} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -412,3 +412,59 @@ try { document.cookie; } catch { document.querySelector("#cookie").textContent =
   await expect(page.getByText("公開していません")).toBeVisible();
   expect((await student.reload())!.status()).toBe(404);
 });
+
+test("宿題を直し、取り扱い終了にし、生徒ごと消す", async ({ page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  await login(page, true);
+  await addProblem(page, `前 ${tag}`, "$x$ を求めよ。", "$1$");
+  await addProblem(page, `後 ${tag}`, "$y$ を求めよ。", "$2$");
+  await page.goto("/students");
+  await openStudentForm(page);
+  await page.getByLabel("名前", { exact: true }).fill(`生徒 ${tag}`);
+  await page.getByLabel("編入コース").check();
+  await page.getByRole("button", { name: "登録", exact: true }).click();
+  await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
+  const studentUrl = page.url();
+  await page.getByRole("main").getByRole("link", { name: "宿題を作る" }).click();
+  await page.getByRole("checkbox", { name: `前 ${tag}` }).check();
+  await page.getByRole("button", { name: "PDFを作る" }).click();
+  await expect(page).toHaveURL(/\/assignments\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  const url = page.url();
+  const clear = page.getByRole("button", { name: "方針がわかった" }).first();
+  await clear.click();
+  await expect(clear).toBeEnabled();
+
+  await page.getByRole("link", { name: "編集", exact: true }).click();
+  await page.getByLabel("宿題名").fill(`直した ${tag}`);
+  await page.getByRole("checkbox", { name: `後 ${tag}` }).check();
+  await page.getByRole("button", { name: `後 ${tag}を上へ` }).click();
+  await page.getByRole("button", { name: "保存してPDFを作り直す" }).click();
+  await expect(page).toHaveURL(url, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: `直した ${tag}` })).toBeVisible();
+  const items = page.getByRole("main").getByRole("listitem");
+  await expect(items.first()).toContainText(`後 ${tag}`);
+  await expect(items.nth(1).getByRole("button", { name: "方針がわかった" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect((await page.request.get(`/api/pdfs/${url.split("/").pop()}/both`)).ok()).toBe(true);
+
+  await page.goto("/assignments");
+  const row = page.getByRole("row").filter({ hasText: `直した ${tag}` });
+  await row.getByRole("button", { name: /取り扱い終了にする$/ }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("link", { name: /取り扱い終了（/ }).click();
+  await row.getByRole("button", { name: /取り扱い中に戻す$/ }).click();
+  await expect(row).toHaveCount(0);
+
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto(studentUrl);
+  await page.getByRole("button", { name: "生徒を削除" }).click();
+  await expect(page).toHaveURL(/\/students$/);
+  await expect(page.getByText(`生徒 ${tag}`)).toHaveCount(0);
+  await page.goto("/assignments");
+  await expect(row).toHaveCount(0);
+  // 読み込み中の表示を先に返すので、状態コードでなく画面で確かめる
+  await page.goto(url);
+  await expect(page.getByText("見つかりません").first()).toBeVisible();
+});
