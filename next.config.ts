@@ -1,0 +1,22 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  turbopack: {
+    rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
+  },
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // PDF を作る処理は、これらのファイルを実行時に読む
+  outputFileTracingIncludes: {
+    "/assignments/new": [
+      "./node_modules/@sparticuz/chromium/bin/**",
+      "./node_modules/katex/dist/katex.min.css",
+      "./node_modules/katex/dist/fonts/*.woff2",
+      "./node_modules/@fontsource/noto-serif-jp/{400,700}.css",
+      "./node_modules/@fontsource/noto-serif-jp/files/*-{400,700}-normal.woff2",
+      "./node_modules/@fontsource/noto-sans-jp/700.css",
+      "./node_modules/@fontsource/noto-sans-jp/files/*-700-normal.woff2",
+    ],
+  },
+};
+
+export default nextConfig;

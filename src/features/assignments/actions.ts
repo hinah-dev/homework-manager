@@ -1,0 +1,85 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
+import { generatePdfs } from "@/lib/pdf/generate";
+import { createClient } from "@/lib/supabase/server";
+
+export type AssignmentInput = {
+  title: string;
+  dueOn: string | null;
+  studentIds: string[];
+  problemIds: string[];
+  onePerPage: boolean;
+};
+
+/** PDFを作って保存し、課題として履歴に残す */
+export async function createAssignment(
+  input: AssignmentInput,
+): Promise<{ id: string } | { error: string }> {
+  if (!input.title.trim() || input.studentIds.length === 0 || input.problemIds.length === 0) {
+    return { error: "課題名を入力し、生徒と問題を1つ以上選んでください。" };
+  }
+  const supabase = await createClient();
+  const { data: problems, error } = await supabase
+    .from("problems")
+    .select("id, title, body_md, solutions (body_md)")
+    .in("id", input.problemIds);
+  if (error) {
+    console.error("createAssignment: problems", error);
+    return { error: "問題を読み込めませんでした。" };
+  }
+  const byId = new Map(problems.map((p) => [p.id, p]));
+  const ordered = input.problemIds.flatMap((id) => byId.get(id) ?? []);
+  if (ordered.length !== input.problemIds.length) {
+    return { error: "選んだ問題が見つかりません。画面を読み込み直してください。" };
+  }
+
+  const id = crypto.randomUUID();
+  const uploaded: string[] = [];
+  try {
+    const pdfs = await generatePdfs(
+      {
+        title: input.title.trim(),
+        dueOn: input.dueOn,
+        onePerPage: input.onePerPage,
+        problems: ordered.map((p) => ({
+          title: p.title,
+          body: p.body_md,
+          solution: p.solutions?.body_md ?? "",
+        })),
+      },
+      PDF_KINDS,
+      async (name) => {
+        const { data } = await supabase.storage.from("images").download(name);
+        return data && { body: await data.bytes(), contentType: data.type };
+      },
+    );
+    const paths: Record<string, string> = {};
+    for (const kind of PDF_KINDS) {
+      const path = `${id}/${kind}.pdf`;
+      const { error } = await supabase.storage
+        .from("pdfs")
+        .upload(path, pdfs[kind], { contentType: "application/pdf" });
+      if (error) throw error;
+      uploaded.push(path);
+      paths[kind] = path;
+    }
+    const { error } = await supabase.rpc("create_assignment", {
+      p_id: id,
+      p_title: input.title,
+      p_due_on: input.dueOn ?? undefined,
+      p_problem_ids: input.problemIds,
+      p_student_ids: input.studentIds,
+      p_pdfs: paths,
+    });
+    if (error) throw error;
+  } catch (error) {
+    if (uploaded.length > 0) await supabase.storage.from("pdfs").remove(uploaded);
+    if (error instanceof ContentError) return { error: error.message };
+    console.error("createAssignment", error);
+    return { error: "PDFを作れませんでした。課題は記録していません。もう一度試してください。" };
+  }
+  revalidatePath("/", "layout");
+  return { id };
+}

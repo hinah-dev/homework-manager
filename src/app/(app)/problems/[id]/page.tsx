@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ProblemEditor } from "@/features/problems/problem-editor";
+import { listUnits } from "@/features/problems/queries";
+import { formatDate } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/uuid";
+
+export const metadata: Metadata = { title: "問題の編集" };
+
+export default async function ProblemPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const supabase = await createClient();
+  const [problem, history, units] = await Promise.all([
+    supabase
+      .from("problems")
+      .select("*, units (name, subjects (name)), solutions (body_md)")
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("assignment_problems")
+      .select(
+        "assignments (id, title, created_at, assignment_students (students (id, display_name)))",
+      )
+      .eq("problem_id", id),
+    listUnits(supabase),
+  ]);
+  if (problem.error) throw problem.error;
+  if (history.error) throw history.error;
+  if (!problem.data) notFound();
+  const p = problem.data;
+  const issued = history.data
+    .map((h) => h.assignments)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-5">
+        <h1 className="title">問題の編集</h1>
+        <ProblemEditor
+          key={id}
+          id={id}
+          archived={p.archived_at !== null}
+          units={units}
+          initial={{
+            subject: p.units.subjects.name,
+            unit: p.units.name,
+            title: p.title,
+            body: p.body_md,
+            solution: p.solutions?.body_md ?? "",
+            difficulty: p.difficulty,
+          }}
+        />
+      </div>
+      <section className="space-y-2">
+        <h2 className="font-bold">この問題を出した記録</h2>
+        {issued.length === 0 ? (
+          <p>まだ出していません。</p>
+        ) : (
+          <table className="list">
+            <thead>
+              <tr>
+                <th>日付</th>
+                <th>課題</th>
+                <th>生徒</th>
+              </tr>
+            </thead>
+            <tbody>
+              {issued.map((a) => (
+                <tr key={a.id}>
+                  <td className="whitespace-nowrap">{formatDate(a.created_at)}</td>
+                  <td>
+                    <Link className="link" href={`/assignments/${a.id}`}>
+                      {a.title}
+                    </Link>
+                  </td>
+                  <td>{a.assignment_students.map((s) => s.students.display_name).join("、")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,159 @@
+import { beforeAll, describe, expect, test } from "vitest";
+import { admin, anonymous, signIn } from "../local-supabase";
+
+type Client = Awaited<ReturnType<typeof signIn>>;
+const TABLES = [
+  "teachers",
+  "students",
+  "subjects",
+  "units",
+  "problems",
+  "solutions",
+  "assignments",
+  "assignment_problems",
+  "assignment_students",
+  "assignment_pdfs",
+  "issued_problems",
+] as const;
+
+let teacher: Client;
+let outsider: Client;
+let problems: string[];
+let student: string;
+const assignment = crypto.randomUUID();
+const path = `${assignment}/problems.pdf`;
+const pdf = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+
+const saveProblem = async (title: string, id?: string) => {
+  const { data, error } = await teacher.rpc("save_problem", {
+    p_id: id,
+    p_subject: "数学",
+    p_unit: "微分",
+    p_title: title,
+    p_body: "本文",
+    p_solution: "解答",
+  });
+  if (error) throw error;
+  return data;
+};
+
+beforeAll(async () => {
+  [teacher, outsider] = await Promise.all([signIn(true), signIn(false)]);
+  problems = [await saveProblem("P1"), await saveProblem("P2")];
+  const { data } = await teacher
+    .from("students")
+    .insert({ display_name: "S" })
+    .select("id")
+    .single()
+    .throwOnError();
+  student = data.id;
+  const { error } = await teacher.storage.from("pdfs").upload(path, pdf);
+  if (error) throw error;
+  await teacher
+    .rpc("create_assignment", {
+      p_id: assignment,
+      p_title: "第1回",
+      p_problem_ids: [problems[1], problems[0]],
+      p_student_ids: [student],
+      p_pdfs: { problems: path },
+    })
+    .throwOnError();
+});
+
+describe("教師以外", () => {
+  test("ログインしていても何も見えず、何も書けない", async () => {
+    for (const table of TABLES) {
+      const { data } = await outsider.from(table as "students").select("*");
+      expect(data, table).toEqual([]);
+    }
+    const { error } = await outsider.from("students").insert({ display_name: "x" });
+    expect(error?.code).toBe("42501");
+    const { data: me } = await outsider.auth.getUser();
+    const promoted = await outsider.from("teachers").insert({ user_id: me.user!.id });
+    expect(promoted.error?.code).toBe("42501");
+    expect((await outsider.storage.from("pdfs").download(path)).error).not.toBeNull();
+    expect((await outsider.storage.from("pdfs").upload("x.pdf", pdf)).error).not.toBeNull();
+  });
+
+  test("ログインしなければ、表そのものを読めない", async () => {
+    const client = anonymous();
+    for (const table of TABLES) {
+      expect((await client.from(table as "students").select("*")).error?.code, table).toBe("42501");
+    }
+    expect((await client.storage.from("pdfs").download(path)).error).not.toBeNull();
+  });
+
+  test("自分でアカウントを作れない", async () => {
+    const { error } = await anonymous().auth.signUp({
+      email: `${crypto.randomUUID()}@example.com`,
+      password: crypto.randomUUID(),
+    });
+    expect(error?.code).toBe("signup_disabled");
+  });
+});
+
+describe("履歴", () => {
+  test("選んだ順番と、出した相手が残る", async () => {
+    const { data } = await teacher
+      .from("assignment_problems")
+      .select("problem_id")
+      .eq("assignment_id", assignment)
+      .order("position");
+    expect(data?.map((p) => p.problem_id)).toEqual([problems[1], problems[0]]);
+    const issued = await teacher.from("issued_problems").select("*").eq("student_id", student);
+    expect(issued.data).toHaveLength(2);
+  });
+
+  test("教師でも書き換えたり消したりできない", async () => {
+    await teacher.from("assignments").update({ title: "x" }).eq("id", assignment);
+    await teacher.from("assignment_pdfs").delete().eq("assignment_id", assignment);
+    await teacher.from("assignments").delete().eq("id", assignment);
+    await teacher.storage.from("pdfs").remove([path]);
+    const { data } = await admin
+      .from("assignments")
+      .select("title, assignment_pdfs (kind)")
+      .eq("id", assignment)
+      .single();
+    expect(data).toEqual({ title: "第1回", assignment_pdfs: [{ kind: "problems" }] });
+    expect((await teacher.storage.from("pdfs").download(path)).error).toBeNull();
+  });
+
+  test("出した問題と相手は消せない", async () => {
+    const problem = await teacher.from("problems").delete().eq("id", problems[0]);
+    expect(problem.error?.code).toBe("23503");
+    const person = await teacher.from("students").delete().eq("id", student);
+    expect(person.error?.code).toBe("23503");
+  });
+
+  test("記録に失敗したら何も残らず、使わなかったPDFは片付けられる", async () => {
+    const id = crypto.randomUUID();
+    const unused = `${id}/problems.pdf`;
+    await teacher.storage.from("pdfs").upload(unused, pdf);
+    const { error } = await teacher.rpc("create_assignment", {
+      p_id: id,
+      p_title: "失敗",
+      p_problem_ids: [crypto.randomUUID()],
+      p_student_ids: [student],
+      p_pdfs: { problems: unused },
+    });
+    expect(error?.code).toBe("23503");
+    expect((await admin.from("assignments").select("id").eq("id", id)).data).toEqual([]);
+    await teacher.storage.from("pdfs").remove([unused]);
+    expect((await admin.storage.from("pdfs").download(unused)).error).not.toBeNull();
+  });
+});
+
+test("問題を上書きしても、科目や単元は重複しない", async () => {
+  await saveProblem("P1改", problems[0]);
+  const { data } = await teacher
+    .from("problems")
+    .select("title, units (name, subjects (name))")
+    .in("id", problems);
+  expect(data?.map((p) => p.title).sort()).toEqual(["P1改", "P2"]);
+  const units = await teacher
+    .from("units")
+    .select("id, subjects!inner (name)")
+    .eq("name", "微分")
+    .eq("subjects.name", "数学");
+  expect(units.data).toHaveLength(1);
+});

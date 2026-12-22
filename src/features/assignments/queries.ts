@@ -1,0 +1,61 @@
+import "server-only";
+import { fetchAll, type Supabase } from "@/lib/supabase/server";
+
+export type AssignmentRow = {
+  id: string;
+  title: string;
+  dueOn: string | null;
+  createdAt: string;
+  students: { id: string; name: string }[];
+  problems: { id: string; title: string }[];
+};
+
+const COLUMNS = `id, title, due_on, created_at,
+  assignment_students (students (id, display_name)),
+  assignment_problems (position, problems (id, title))` as const;
+
+/** 新しい順の全課題 */
+export async function listAssignments(supabase: Supabase): Promise<AssignmentRow[]> {
+  const rows = await fetchAll((from, to) =>
+    supabase
+      .from("assignments")
+      .select(COLUMNS)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map(toRow);
+}
+
+export async function getAssignment(supabase: Supabase, id: string) {
+  const { data, error } = await supabase
+    .from("assignments")
+    .select(COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data && toRow(data);
+}
+
+function toRow(row: {
+  id: string;
+  title: string;
+  due_on: string | null;
+  created_at: string;
+  assignment_students: { students: { id: string; display_name: string } }[];
+  assignment_problems: { position: number; problems: { id: string; title: string } }[];
+}): AssignmentRow {
+  return {
+    id: row.id,
+    title: row.title,
+    dueOn: row.due_on,
+    createdAt: row.created_at,
+    students: row.assignment_students.map(({ students: s }) => ({
+      id: s.id,
+      name: s.display_name,
+    })),
+    problems: row.assignment_problems
+      .toSorted((a, b) => a.position - b.position)
+      .map((p) => p.problems),
+  };
+}

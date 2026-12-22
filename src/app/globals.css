@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+  --font-serif: "Noto Serif JP", "Hiragino Mincho ProN", serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #fff;
+  color: #111;
+  font-size: 14px;
+}
+
+@layer components {
+  .title {
+    @apply text-xl font-bold;
+  }
+  .label {
+    @apply mb-1 block text-xs font-bold;
+  }
+  .field {
+    @apply w-full border border-neutral-500 bg-white px-2 py-1.5;
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center border border-black bg-white px-3 py-1.5 whitespace-nowrap hover:bg-neutral-100 disabled:cursor-default disabled:opacity-40;
+  }
+  .btn-main {
+    @apply bg-black text-white hover:bg-neutral-700;
+  }
+  .btn-small {
+    @apply px-2 py-0.5 text-xs;
+  }
+  .link {
+    @apply underline underline-offset-4 hover:no-underline;
+  }
+  .list {
+    @apply w-full border-t border-black text-left;
+  }
+  .list th {
+    @apply border-b border-black px-2 py-1.5 text-xs font-bold whitespace-nowrap;
+  }
+  .list td {
+    @apply border-b border-neutral-300 px-2 py-2;
+  }
+  .error {
+    @apply border border-red-700 px-3 py-2 text-red-700;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 1px;
+}
