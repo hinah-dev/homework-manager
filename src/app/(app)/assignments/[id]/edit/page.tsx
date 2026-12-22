@@ -19,7 +19,7 @@ export default async function EditAssignmentPage({ params }: { params: Promise<{
     listProblems(supabase),
     getCover(supabase),
   ]);
-  const assignment = assignments.find((a) => a.id === id);
+  const assignment = assignments.find((a) => a.id === id && !a.trashed);
   if (assignment?.students.length !== 1) notFound();
   const [student] = assignment.students;
   const problems = allProblems.filter((p) => !p.trashed);
@@ -44,7 +44,7 @@ export default async function EditAssignmentPage({ params }: { params: Promise<{
         named={cover.fullName !== ""}
         // この宿題のほかに出したものだけを「出題済み」とする。新しい順なので、初めの1つが最後に出した日
         issued={assignments
-          .filter((a) => a.id !== id && a.students.some((s) => s.id === student.id))
+          .filter((a) => a.id !== id && !a.trashed && a.students.some((s) => s.id === student.id))
           .flatMap((a) =>
             a.problems.map((p) => ({
               studentId: student.id,

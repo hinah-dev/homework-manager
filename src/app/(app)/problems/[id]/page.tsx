@@ -23,7 +23,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
     supabase
       .from("assignment_problems")
       .select(
-        "assignments (id, title, created_at, assignment_students (students (id, display_name)))",
+        "assignments (id, title, created_at, archived_at, assignment_students (students (id, display_name)))",
       )
       .eq("problem_id", id),
     listUnits(supabase),
@@ -35,6 +35,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
   const p = problem.data;
   const issued = history.data
     .map((h) => h.assignments)
+    .filter((a) => a.archived_at === null)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   return (

@@ -345,6 +345,7 @@ describe("宿題と生徒の編集と削除", () => {
     for (const { error } of [
       await outsider.rpc("update_assignment", values),
       await outsider.rpc("set_assignment_closed", { p_id: id, p_closed: true }),
+      await outsider.rpc("set_assignment_trashed", { p_id: id, p_trashed: true }),
       await outsider.rpc("delete_assignments", { p_ids: [id] }),
       await outsider.rpc("delete_student", { p_id: person }),
       await anonymous().rpc("delete_student", { p_id: person }),
@@ -373,6 +374,17 @@ describe("宿題と生徒の編集と削除", () => {
     expect(await understanding()).toEqual([{ problem_id: problems[0] }]);
     await teacher.storage.from("pdfs").remove([oldPdf]);
     expect((await admin.storage.from("pdfs").download(oldPdf)).error).not.toBeNull();
+  });
+
+  test("ゴミ箱の宿題は、出題済みに数えない。戻せば数える", async () => {
+    const issued = async () =>
+      (await teacher.from("issued_problems").select("problem_id").eq("student_id", person)).data;
+    const trash = (p_trashed: boolean) =>
+      teacher.rpc("set_assignment_trashed", { p_id: id, p_trashed }).throwOnError();
+    await trash(true);
+    expect(await issued()).toEqual([]);
+    await trash(false);
+    expect(await issued()).toHaveLength(2);
   });
 
   test("生徒を消すと、その生徒の宿題も消え、ほかの宿題と問題は残る", async () => {

@@ -413,7 +413,7 @@ try { document.cookie; } catch { document.querySelector("#cookie").textContent =
   expect((await student.reload())!.status()).toBe(404);
 });
 
-test("宿題を直し、取り扱い終了にし、生徒ごと消す", async ({ page }) => {
+test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全に消す", async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
   await addProblem(page, `前 ${tag}`, "$x$ を求めよ。", "$1$");
@@ -451,19 +451,48 @@ test("宿題を直し、取り扱い終了にし、生徒ごと消す", async ({
 
   await page.goto("/assignments");
   const row = page.getByRole("row").filter({ hasText: `直した ${tag}` });
-  await row.getByRole("button", { name: /取り扱い終了にする$/ }).click();
+  const press = async (target: typeof row, name: RegExp) => {
+    await target.getByRole("button", { name }).click();
+    await expect(target).toHaveCount(0);
+  };
+  const open = (name: RegExp) => page.getByRole("link", { name }).click();
+  await press(row, /解説済みにする$/);
+  await open(/^解説済み（/);
+  await press(row, /解説前に戻す$/);
+  await open(/^解説前（/);
+  await press(row, /を削除$/);
+  await open(/^ゴミ箱（/);
+  await press(row, /元に戻す$/);
+  await open(/^解説前（/);
+  await expect(row).toHaveCount(1);
+
+  // 担当終了にした生徒には、新しい宿題を作れない
+  await page.goto("/students");
+  const person = page.getByRole("row").filter({ hasText: `生徒 ${tag}` });
+  await press(person, /担当終了にする$/);
+  await page.goto("/assignments/new");
+  await expect(page.getByRole("heading", { name: "宿題を作る" })).toBeVisible();
+  await expect(page.getByLabel(`生徒 ${tag}`)).toHaveCount(0);
+  await page.goto("/students?view=ended");
+  await press(person, /担当中に戻す$/);
+
+  // ゴミ箱に移しただけなら、宿題ごと元に戻せる
+  await page.goto(studentUrl);
+  await page.getByRole("button", { name: "削除", exact: true }).click();
+  await expect(page.getByText("この生徒はゴミ箱に入っています")).toBeVisible();
+  await page.goto("/assignments");
+  await expect(page.getByRole("heading", { name: "宿題管理" })).toBeVisible();
   await expect(row).toHaveCount(0);
-  await page.getByRole("link", { name: /取り扱い終了（/ }).click();
-  await row.getByRole("button", { name: /取り扱い中に戻す$/ }).click();
-  await expect(row).toHaveCount(0);
+  await page.goto("/students?view=trash");
+  await press(person, /元に戻す$/);
+  await page.goto("/assignments");
+  await expect(row).toHaveCount(1);
 
   page.on("dialog", (dialog) => dialog.accept());
-  await page.goto(studentUrl);
-  await page.getByRole("button", { name: "生徒を削除" }).click();
-  await expect(page).toHaveURL(/\/students$/);
-  await expect(page.getByText(`生徒 ${tag}`)).toHaveCount(0);
-  await page.goto("/assignments");
-  await expect(row).toHaveCount(0);
+  await page.goto("/students");
+  await press(person, /を削除$/);
+  await open(/^ゴミ箱（/);
+  await press(person, /完全に削除$/);
   // 読み込み中の表示を先に返すので、状態コードでなく画面で確かめる
   await page.goto(url);
   await expect(page.getByText("見つかりません").first()).toBeVisible();

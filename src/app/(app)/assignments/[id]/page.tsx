@@ -23,12 +23,16 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
         <BackLink href="/assignments">宿題管理</BackLink>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="title">{assignment.title}</h1>
-          {assignment.closed && <span className="badge">取り扱い終了</span>}
+          {assignment.closed && <span className="badge">解説済み</span>}
         </div>
         <p>
           作成 {formatDateTime(assignment.createdAt)}
           {assignment.dueOn && `　提出期限 ${formatDay(assignment.dueOn)}`}
         </p>
+        {assignment.trashed && <p className="notice">この宿題はゴミ箱に入っています。</p>}
+        {!assignment.trashed && assignment.studentTrashed && (
+          <p className="notice">この宿題の生徒はゴミ箱に入っています。</p>
+        )}
         <AssignmentActions assignment={assignment} />
       </div>
       <section className="card space-y-4">

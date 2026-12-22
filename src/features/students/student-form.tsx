@@ -15,7 +15,6 @@ type Student = {
   weekly_lessons: number | null;
   tags: string[];
   memo: string;
-  is_active: boolean;
 };
 
 export type StudentCandidates = { subjects: string[]; tags: string[] };
@@ -111,12 +110,6 @@ export function StudentForm({
         <span className="label">メモ</span>
         <textarea className="field" name="memo" rows={3} defaultValue={student?.memo} />
       </label>
-      {student && (
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" name="is_active" defaultChecked={student.is_active} />
-          指導中（外すと、宿題を作るときの一覧に出なくなります）
-        </label>
-      )}
       {error && (
         <p className="error" role="alert">
           {error}

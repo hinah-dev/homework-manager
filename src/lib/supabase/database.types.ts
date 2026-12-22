@@ -163,6 +163,7 @@ export type Database = {
       };
       assignments: {
         Row: {
+          archived_at: string | null;
           closed_at: string | null;
           created_at: string;
           due_on: string | null;
@@ -171,6 +172,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          archived_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
           due_on?: string | null;
@@ -178,6 +180,7 @@ export type Database = {
           title: string;
         };
         Update: {
+          archived_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
           due_on?: string | null;
@@ -275,6 +278,7 @@ export type Database = {
       };
       students: {
         Row: {
+          archived_at: string | null;
           tags: string[];
           teaching_subjects: string[];
           weekly_lessons: number | null;
@@ -288,6 +292,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          archived_at?: string | null;
           tags?: string[];
           teaching_subjects?: string[];
           weekly_lessons?: number | null;
@@ -300,6 +305,7 @@ export type Database = {
           memo?: string;
         };
         Update: {
+          archived_at?: string | null;
           tags?: string[];
           teaching_subjects?: string[];
           weekly_lessons?: number | null;
@@ -462,6 +468,7 @@ export type Database = {
       delete_assignments: { Args: { p_ids: string[] }; Returns: string[] };
       delete_student: { Args: { p_id: string }; Returns: string[] };
       set_assignment_closed: { Args: { p_closed: boolean; p_id: string }; Returns: undefined };
+      set_assignment_trashed: { Args: { p_id: string; p_trashed: boolean }; Returns: undefined };
       update_assignment: {
         Args: {
           p_due_on?: string;

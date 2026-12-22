@@ -7,19 +7,22 @@ export type AssignmentRow = {
   title: string;
   dueOn: string | null;
   createdAt: string;
-  /** 授業での取り扱いが終わったか */
+  /** 授業で解説し終えたか */
   closed: boolean;
+  trashed: boolean;
+  /** 出した生徒が全員ゴミ箱にいるか */
+  studentTrashed: boolean;
   students: { id: string; name: string }[];
   problems: { id: string; title: string }[];
   /** 入力した分だけ */
   results: { studentId: string; problemId: string; understanding: Understanding }[];
 };
 
-const COLUMNS = `id, title, due_on, created_at, closed_at,
-  assignment_students (students (id, display_name), assignment_results (problem_id, understanding)),
+const COLUMNS = `id, title, due_on, created_at, closed_at, archived_at,
+  assignment_students (students (id, display_name, archived_at), assignment_results (problem_id, understanding)),
   assignment_problems (position, problems (id, title))` as const;
 
-/** 新しい順の全宿題 */
+/** 新しい順の全宿題。ゴミ箱のものも含む */
 export async function listAssignments(supabase: Supabase): Promise<AssignmentRow[]> {
   const rows = await fetchAll((from, to) =>
     supabase
@@ -48,8 +51,9 @@ function toRow(row: {
   due_on: string | null;
   created_at: string;
   closed_at: string | null;
+  archived_at: string | null;
   assignment_students: {
-    students: { id: string; display_name: string };
+    students: { id: string; display_name: string; archived_at: string | null };
     assignment_results: { problem_id: string; understanding: string }[];
   }[];
   assignment_problems: { position: number; problems: { id: string; title: string } }[];
@@ -60,6 +64,8 @@ function toRow(row: {
     dueOn: row.due_on,
     createdAt: row.created_at,
     closed: row.closed_at !== null,
+    trashed: row.archived_at !== null,
+    studentTrashed: row.assignment_students.every((s) => s.students.archived_at !== null),
     students: row.assignment_students.map(({ students: s }) => ({
       id: s.id,
       name: s.display_name,

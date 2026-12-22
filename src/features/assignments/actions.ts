@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { sourceLabel } from "@/features/problems/source";
 import { getCover } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
@@ -152,11 +151,10 @@ export async function saveResult({
   return null;
 }
 
-/** 授業での取り扱いを終える、または取り扱い中に戻す */
+/** 授業で解説し終えた宿題にする、または解説前に戻す */
 export async function setClosed(id: string, closed: boolean): Promise<boolean> {
-  const { error } = await (
-    await createClient()
-  ).rpc("set_assignment_closed", { p_id: id, p_closed: closed });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_assignment_closed", { p_id: id, p_closed: closed });
   if (error) {
     console.error("setClosed", error);
     return false;
@@ -165,15 +163,38 @@ export async function setClosed(id: string, closed: boolean): Promise<boolean> {
   return true;
 }
 
-/** 宿題と、そのPDF、理解度の記録を消し、一覧へ戻る */
-export async function deleteAssignment(id: string): Promise<boolean> {
+/** 宿題をゴミ箱へ移す、または元に戻す */
+export async function setTrashed(id: string, trashed: boolean): Promise<boolean> {
   const supabase = await createClient();
-  const { data: paths, error } = await supabase.rpc("delete_assignments", { p_ids: [id] });
+  const { error } = await supabase.rpc("set_assignment_trashed", { p_id: id, p_trashed: trashed });
   if (error) {
-    console.error("deleteAssignment", error);
+    console.error("setTrashed", error);
+    return false;
+  }
+  revalidatePath("/", "layout");
+  return true;
+}
+
+/** ゴミ箱の宿題を、PDFと理解度の記録ごと完全に消す。ゴミ箱にないものは消さない */
+export async function purgeAssignments(ids: string[]): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: trashed, error: loadError } = await supabase
+    .from("assignments")
+    .select("id")
+    .in("id", ids)
+    .not("archived_at", "is", null);
+  if (loadError) {
+    console.error("purgeAssignments: load", loadError);
+    return false;
+  }
+  const { data: paths, error } = await supabase.rpc("delete_assignments", {
+    p_ids: trashed.map((a) => a.id),
+  });
+  if (error) {
+    console.error("purgeAssignments", error);
     return false;
   }
   await removePdfs(supabase, paths);
   revalidatePath("/", "layout");
-  redirect("/assignments");
+  return true;
 }

@@ -22,6 +22,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
         .from("students")
         .select("id, display_name, course")
         .eq("is_active", true)
+        .is("archived_at", null)
         .order("course")
         .order("display_name")
         .order("id")

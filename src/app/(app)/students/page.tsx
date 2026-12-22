@@ -1,15 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActionButton } from "@/components/action-button";
+import { ViewTabs } from "@/components/view-tabs";
 import { unique } from "@/features/problems/filter";
 import { listCandidates, listUnits } from "@/features/problems/queries";
+import { purgeStudents } from "@/features/students/actions";
 import { CourseBadge, COURSES, StudentTags } from "@/features/students/course";
+import { StudentActions } from "@/features/students/student-actions";
 import { StudentForm } from "@/features/students/student-form";
 import { formatDate } from "@/lib/format";
 import { createClient, fetchAll } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "生徒登録" };
 
-export default async function StudentsPage() {
+type Props = { searchParams: Promise<{ view?: string }> };
+
+const TABS = [
+  { view: "active", label: "担当中" },
+  { view: "ended", label: "担当終了" },
+  { view: "trash", label: "ゴミ箱" },
+] as const;
+
+export default async function StudentsPage({ searchParams }: Props) {
+  const { view } = await searchParams;
+  const current = TABS.find((tab) => tab.view === view)?.view ?? "active";
   const supabase = await createClient();
   const [candidates, units, students] = await Promise.all([
     listCandidates(supabase),
@@ -18,26 +32,43 @@ export default async function StudentsPage() {
       supabase
         .from("students")
         .select(
-          "id, display_name, course, teaching_subjects, weekly_lessons, tags, is_active, assignment_students (assignments (created_at))",
+          "id, display_name, course, teaching_subjects, weekly_lessons, tags, is_active, archived_at, assignment_students (assignments (created_at, archived_at))",
         )
-        .order("is_active", { ascending: false })
         .order("display_name")
         .order("id")
         .range(from, to),
     ),
   ]);
-  // 指導中の生徒を、コースごとにまとめる。コースを決めていない生徒は、気付けるように先頭に置く
+  // コースごとにまとめる。コースを決めていない生徒は、気付けるように先頭に置く
   const order = (course: string | null) => COURSES.findIndex((c) => c.value === course);
-  const sorted = students.toSorted(
-    (a, b) => Number(b.is_active) - Number(a.is_active) || order(a.course) - order(b.course),
-  );
+  const sorted = students.toSorted((a, b) => order(a.course) - order(b.course));
+  const rows = (view: string) =>
+    sorted.filter((s) => (s.archived_at ? "trash" : s.is_active ? "active" : "ended") === view);
   return (
     <div className="space-y-5">
       <h1 className="title">生徒登録</h1>
       <section className="card space-y-4">
-        <h2 className="card-title">生徒</h2>
-        {students.length === 0 ? (
-          <p>まだ登録されていません。</p>
+        <ViewTabs
+          label="生徒の状態"
+          path="/students"
+          tabs={TABS.map((tab) => ({ ...tab, count: rows(tab.view).length }))}
+          current={current}
+        />
+        {current === "trash" && rows("trash").length > 0 && (
+          <ActionButton
+            small
+            danger
+            icon="trash"
+            label="ゴミ箱を空にする"
+            confirmMessage={`ゴミ箱の生徒${rows("trash").length}人を完全に削除します。出した宿題、PDF、理解度の記録も消えます。元には戻せません。\n\n削除しますか？`}
+            action={purgeStudents.bind(
+              null,
+              rows("trash").map((s) => s.id),
+            )}
+          />
+        )}
+        {rows(current).length === 0 ? (
+          <p>生徒はいません。</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="list">
@@ -50,19 +81,22 @@ export default async function StudentsPage() {
                   <th>志望校と目標</th>
                   <th>宿題の数</th>
                   <th>最後に出した日</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((s) => {
-                  const dates = s.assignment_students.map((a) => a.assignments.created_at).sort();
+                {rows(current).map((s) => {
+                  const dates = s.assignment_students
+                    .filter((a) => !a.assignments.archived_at)
+                    .map((a) => a.assignments.created_at)
+                    .sort();
                   const last = dates.at(-1);
                   return (
-                    <tr key={s.id} className={s.is_active ? "" : "text-neutral-500"}>
+                    <tr key={s.id}>
                       <td>
                         <Link className="link" href={`/students/${s.id}`}>
                           {s.display_name}
                         </Link>
-                        {!s.is_active && "（指導終了）"}
                       </td>
                       <td>
                         <CourseBadge course={s.course} />
@@ -74,6 +108,17 @@ export default async function StudentsPage() {
                       </td>
                       <td>{dates.length}</td>
                       <td className="whitespace-nowrap">{last && formatDate(last)}</td>
+                      <td className="min-w-36">
+                        <StudentActions
+                          small
+                          student={{
+                            id: s.id,
+                            name: s.display_name,
+                            active: s.is_active,
+                            trashed: s.archived_at !== null,
+                          }}
+                        />
+                      </td>
                     </tr>
                   );
                 })}

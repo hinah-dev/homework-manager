@@ -1,6 +1,5 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "./icon";
 import { Spinner } from "./loading";
@@ -11,7 +10,9 @@ export function ActionButton({
   label,
   ariaLabel,
   icon,
+  title,
   confirmMessage,
+  danger = false,
   small = false,
 }: {
   /** 成功すれば true */
@@ -19,7 +20,9 @@ export function ActionButton({
   label: string;
   ariaLabel?: string;
   icon?: Parameters<typeof Icon>[0]["name"];
+  title?: string;
   confirmMessage?: string;
+  danger?: boolean;
   small?: boolean;
 }) {
   const [pending, start] = useTransition();
@@ -33,19 +36,14 @@ export function ActionButton({
       )}
       <button
         type="button"
-        className={`btn ${small ? "btn-small" : ""} ${confirmMessage ? "btn-danger" : ""}`}
+        className={`btn ${small ? "btn-small" : ""} ${danger ? "btn-danger" : ""}`}
         aria-label={ariaLabel}
+        title={title}
         disabled={pending}
         onClick={() => {
           if (confirmMessage && !confirm(confirmMessage)) return;
           start(async () => {
-            try {
-              setFailed(!(await action()));
-            } catch (error) {
-              // 画面の移動は、例外の形で届く
-              unstable_rethrow(error);
-              setFailed(true);
-            }
+            setFailed(!(await action().catch(() => false)));
           });
         }}
       >

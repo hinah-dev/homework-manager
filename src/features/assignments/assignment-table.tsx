@@ -60,7 +60,7 @@ export function AssignmentTable({
                 <Link className="link" href={`/assignments/${a.id}`}>
                   {a.title}
                 </Link>
-                {student && a.closed && <span className="badge ml-2">取り扱い終了</span>}
+                {student && a.closed && <span className="badge ml-2">解説済み</span>}
               </td>
               <td>
                 {student

@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionButton } from "@/components/action-button";
 import { BackLink } from "@/components/back-link";
 import { AssignmentTable } from "@/features/assignments/assignment-table";
 import { listAssignments } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
 import { unique } from "@/features/problems/filter";
 import { listCandidates, listUnits } from "@/features/problems/queries";
-import { deleteStudent } from "@/features/students/actions";
 import { CourseBadge, StudentTags } from "@/features/students/course";
+import { StudentActions } from "@/features/students/student-actions";
 import { StudentForm } from "@/features/students/student-form";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +29,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   if (student.error) throw student.error;
   if (!student.data) notFound();
   const self = { id, name: student.data.display_name };
-  const issued = assignments.filter((a) => a.students.some((s) => s.id === id));
+  const issued = assignments.filter((a) => !a.trashed && a.students.some((s) => s.id === id));
   return (
     <div className="space-y-5">
       <BackLink href="/students">生徒登録</BackLink>
@@ -38,25 +37,28 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="title">{student.data.display_name}</h1>
           <CourseBadge course={student.data.course} />
+          {!student.data.is_active && <span className="badge">担当終了</span>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ActionButton
-            icon="trash"
-            label="生徒を削除"
-            confirmMessage={`${self.name}さんを削除します。${
-              issued.length > 0
-                ? `出した宿題${issued.length}件と、そのPDF、理解度の記録も消えます。`
-                : ""
-            }元には戻せません。\n指導が終わっただけなら、「登録内容を変更する」で「指導中」を外すと記録を残せます。\n\n削除しますか？`}
-            action={deleteStudent.bind(null, id)}
+          <StudentActions
+            student={{
+              ...self,
+              active: student.data.is_active,
+              trashed: student.data.archived_at !== null,
+            }}
           />
-          {student.data.is_active && (
+          {student.data.is_active && !student.data.archived_at && (
             <Link className="btn btn-main" href={`/assignments/new?student=${id}`}>
               宿題を作る
             </Link>
           )}
         </div>
       </div>
+      {student.data.archived_at && (
+        <p className="notice">
+          この生徒はゴミ箱に入っています。出した宿題も、宿題管理には出ません。
+        </p>
+      )}
       <section className="card space-y-4">
         <h2 className="card-title">基本情報</h2>
         <dl className="grid gap-4 sm:grid-cols-3">
