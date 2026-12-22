@@ -83,9 +83,12 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByText("編集途中です")).toHaveCount(0);
   // 使ったタグは、次の問題で候補に出る
   await page.getByRole("link", { name: "新しい問題" }).click();
+  // 候補は20件までなので、入力して絞り込む
+  await page.getByLabel("志望校（").fill(tag);
   await expect(
     page.getByRole("group", { name: "志望校の候補" }).getByRole("button", { name: `大学${tag}` }),
   ).toBeVisible();
+  await page.getByLabel("志望校（").fill("");
   await page.getByLabel("タグ（").fill(tag);
   await page.getByRole("group", { name: "タグの候補" }).getByRole("button").click();
   await page.getByRole("button", { name: `タグ「タグ${tag}」を外す` }).click();
