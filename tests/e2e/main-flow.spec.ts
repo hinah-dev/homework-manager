@@ -18,6 +18,13 @@ async function login(page: Page, teacher: boolean) {
   return { email, password };
 }
 
+/** 問題を保存すると、一覧へ移る */
+async function saveProblem(page: Page, title: string) {
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(`「${title}」を保存しました。`)).toBeVisible();
+  await expect(page).toHaveURL(/\/problems\?saved=/);
+}
+
 async function addProblem(page: Page, title: string, body: string, solution: string) {
   await page.goto("/problems/new");
   await page.getByLabel("題名").fill(title);
@@ -25,7 +32,8 @@ async function addProblem(page: Page, title: string, body: string, solution: str
   await page.getByLabel("単元", { exact: true }).fill("微分");
   await page.getByRole("textbox", { name: "問題文" }).fill(body);
   await page.getByRole("textbox", { name: "解答" }).fill(solution);
-  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await saveProblem(page, title);
+  await page.getByRole("link", { name: title }).click();
   await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}$/);
 }
 
@@ -59,7 +67,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.getByLabel("志望校（").fill(`大学${tag}`);
   await page.getByLabel("志望校（").press("Enter");
   // 保存しないで移動しても、戻れば続きから書ける
-  await page.getByRole("link", { name: "問題", exact: true }).click();
+  await page.getByRole("link", { name: "問題管理", exact: true }).click();
   await page
     .getByRole("listitem")
     .filter({ hasText: second })
@@ -68,9 +76,8 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
     .click();
   await expect(page.getByText("前に書きかけた内容を表示しています。")).toBeVisible();
   await expect(image).toBeVisible();
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByText("保存しました。")).toBeVisible();
-  await page.getByRole("link", { name: "問題", exact: true }).click();
+  await saveProblem(page, second);
+  await page.getByRole("link", { name: "問題管理", exact: true }).click();
   await page.getByRole("button", { name: `タグ${tag}` }).click();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("編集途中です")).toHaveCount(0);
@@ -259,7 +266,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await addProblem(page, `元 ${tag}`, "$x^2=1$ を解け。", "因数分解する。$x=\\pm1$");
   const row = (name: string) => page.getByRole("listitem").filter({ hasText: `${name} ${tag}` });
   await page.getByRole("button", { name: "定期試験", exact: true }).click();
-  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await page.keyboard.press("Control+s");
   await expect(page.getByText("保存しました。")).toBeVisible();
 
   // 類題のプロンプトには、元の問題と解答と、自由に書いた指示が入る
@@ -287,13 +294,13 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(figure).not.toHaveAttribute("onclick", /./);
 
   // 保存しなくても一覧に出る。「新しい問題」は白紙から始まる
-  await page.getByRole("link", { name: "問題", exact: true }).click();
+  await page.getByRole("link", { name: "問題管理", exact: true }).click();
   await expect(row("類題")).toContainText("まだ保存していません");
   await expect(row("元")).toContainText("定期試験");
   await page.getByRole("link", { name: "新しい問題" }).click();
   await expect(page.getByLabel("題名")).toHaveValue("");
   await expect(page.getByLabel("AIへの特別な指示")).toHaveValue("");
-  await page.getByRole("link", { name: "問題", exact: true }).click();
+  await page.getByRole("link", { name: "問題管理", exact: true }).click();
   page.on("dialog", (dialog) => dialog.accept());
   await row("類題").getByRole("button", { name: "下書きを破棄" }).click();
   await expect(row("類題")).toHaveCount(0);
@@ -411,9 +418,8 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
   await page.getByLabel("参考元の年度").fill("2026");
   await expect(page.getByText("「東大 2026年 参考」と載ります")).toBeVisible();
   await page.getByLabel("改", { exact: true }).check();
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByText("保存しました。")).toBeVisible();
-  await page.reload();
+  await saveProblem(page, `参考 ${tag}`);
+  await page.getByRole("link", { name: `参考 ${tag}` }).click();
   await expect(page.getByText("「東大 2026年 改」と載ります")).toBeVisible();
   await page.goto("/problems");
   await expect(page.getByRole("listitem").filter({ hasText: `参考 ${tag}` })).toContainText(
@@ -440,9 +446,8 @@ try { document.cookie; } catch { document.querySelector("#cookie").textContent =
   await expect(preview.locator("output")).toHaveText("5");
   await page.getByRole("button", { name: "公開して解答に入れる" }).click();
   await expect(page.getByText("解答にリンクを入れました")).toBeVisible();
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByText("保存しました。")).toBeVisible();
-  await page.reload();
+  await saveProblem(page, `図 ${tag}`);
+  await page.getByRole("link", { name: `図 ${tag}` }).click();
   const link = page.getByRole("group", { name: "解答のプレビュー" }).getByRole("link");
   await expect(link).toContainText(`動かせる図：傾き ${tag}`);
   const url = (await link.getAttribute("href"))!;

@@ -6,7 +6,7 @@ import { Icon } from "./icon";
 import { LinkSpinner } from "./loading";
 
 const TABS = [
-  { href: "/problems", label: "問題" },
+  { href: "/problems", label: "問題管理" },
   { href: "/assignments", label: "宿題管理" },
   { href: "/students", label: "生徒管理" },
 ];

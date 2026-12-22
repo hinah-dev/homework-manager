@@ -104,7 +104,8 @@ function Editor({
     </button>
   );
 
-  function save() {
+  /** 保存ボタンでは一覧へ移る。書きながら保存する Ctrl+S では、この画面に残る */
+  function save(stay = false) {
     if (pending) return;
     const sent = input;
     startSaving(async () => {
@@ -114,7 +115,12 @@ function Editor({
       if ("error" in result) return setMessage({ error: true, text: result.error });
       draft.markSaved(sent);
       setMessage({ error: false, text: "保存しました。" });
-      if (!id) router.replace(`/problems/${result.id}`);
+      const url = stay ? `/problems/${result.id}` : `/problems?saved=${result.id}`;
+      // 移り終わるまで、ボタンに読み込み中と出す
+      startSaving(() => {
+        if (!id) router.replace(url);
+        else if (!stay) router.push(url);
+      });
     });
   }
 
@@ -128,7 +134,7 @@ function Editor({
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "s") {
           e.preventDefault();
-          save();
+          save(true);
         }
       }}
     >
