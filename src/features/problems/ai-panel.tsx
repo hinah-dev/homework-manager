@@ -3,26 +3,48 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import type { ProblemInput } from "./actions";
-import { buildPrompt, buildSolutionPrompt, parseAiOutput } from "./ai-import";
+import {
+  buildPrompt,
+  buildSimilarPrompt,
+  buildSolutionPrompt,
+  parseAiOutput,
+  THEORY_FIRST,
+} from "./ai-import";
 
 const CLOSED_KEY = "ai-panel-closed";
+const EXTRA_KEY = "ai-extra";
 
 export function AiPanel({
   units,
   tags,
-  body,
+  input,
   onImport,
+  onImportAsNew,
 }: {
   units: { subject: string; unit: string }[];
   tags: string[];
-  body: string;
+  input: ProblemInput;
   onImport: (input: Partial<ProblemInput>) => void;
+  onImportAsNew: (input: Partial<ProblemInput>) => void;
 }) {
   // 閉じたときだけ覚えておき、次も閉じたままにする
   const [open, setOpen] = useState(() => localStorage.getItem(CLOSED_KEY) === null);
+  const [extra, setExtra] = useState(() => localStorage.getItem(EXTRA_KEY) ?? "");
   const [output, setOutput] = useState("");
+  const [similar, setSimilar] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const prompt = buildPrompt({ units, tags });
+  const known = { units, tags, extra };
+  const prompt = buildPrompt(known);
+  const hasBody = input.body.trim() !== "";
+
+  function changeExtra(value: string) {
+    setExtra(value);
+    try {
+      localStorage.setItem(EXTRA_KEY, value);
+    } catch {
+      // 残せなくても、この画面では使える
+    }
+  }
 
   const copy = (text: string, done: string) =>
     navigator.clipboard.writeText(text).then(
@@ -30,11 +52,11 @@ export function AiPanel({
       () =>
         setMessage({
           error: true,
-          text: "コピーできませんでした。「プロンプトを見る」を開き、選んでコピーしてください。",
+          text: "コピーできませんでした。ブラウザの設定で、クリップボードの使用を許可してください。",
         }),
     );
 
-  function load() {
+  function load(accept: (input: Partial<ProblemInput>) => void) {
     const parsed = parseAiOutput(output);
     if (!parsed) {
       return setMessage({
@@ -42,7 +64,7 @@ export function AiPanel({
         text: "【題名】や【解答】の見出しが見つかりません。返ってきた文の全体を貼り付けてください。",
       });
     }
-    onImport(parsed);
+    accept(parsed);
     setOutput("");
     setMessage({
       error: false,
@@ -61,68 +83,147 @@ export function AiPanel({
         else localStorage.setItem(CLOSED_KEY, "1");
       }}
     >
-      <summary className="card-title cursor-pointer">AIで問題と解答を入力する</summary>
+      <summary className="card-title cursor-pointer">AIで問題と解答を作る</summary>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
-        <section className="space-y-3">
-          <p className="flex items-start gap-2">
-            <span className="step">1</span>
-            プロンプトをコピーして、問題の写真や文章と一緒にGeminiやChatGPT、Claudeへ送る
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-main"
-              onClick={() => copy(prompt, "プロンプトをコピーしました。")}
-            >
-              <Icon name="copy" />
-              プロンプトをコピー
-            </button>
-            {body.trim() && (
+        <section className="space-y-5">
+          <div className="space-y-2">
+            <p className="flex items-start gap-2">
+              <span className="step">1</span>
+              AIへの特別な指示があれば書く（なくてもよい）
+            </p>
+            <textarea
+              className="field text-sm"
+              aria-label="AIへの特別な指示"
+              placeholder="例: 高専3年生の基礎固め用に、公式の導き方から説明する"
+              rows={4}
+              value={extra}
+              onChange={(e) => changeExtra(e.target.value)}
+            />
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="btn"
-                onClick={() =>
-                  copy(
-                    buildSolutionPrompt(body),
-                    "下の問題文を入れたプロンプトをコピーしました。このまま送れます。",
-                  )
-                }
+                className="btn btn-small"
+                disabled={extra.includes(THEORY_FIRST)}
+                onClick={() => changeExtra([extra.trim(), THEORY_FIRST].filter(Boolean).join("\n"))}
+              >
+                「理論 → 図 → 問題の解説」の指示を入れる
+              </button>
+              {extra && (
+                <button
+                  type="button"
+                  className="btn btn-small btn-danger"
+                  onClick={() => changeExtra("")}
+                >
+                  指示を消す
+                </button>
+              )}
+            </div>
+            <p className="hint">
+              下のどのプロンプトにも入ります。この端末に残り、ほかの問題でも使われます。
+            </p>
+          </div>
+          <div className="space-y-2">
+            <p className="flex items-start gap-2">
+              <span className="step">2</span>
+              プロンプトをコピーして、GeminiやChatGPT、Claudeへ送る
+            </p>
+            <div className="flex flex-col items-start gap-2">
+              <button
+                type="button"
+                className={`btn ${hasBody ? "" : "btn-main"}`}
+                onClick={() => {
+                  setSimilar(false);
+                  void copy(
+                    prompt,
+                    "プロンプトをコピーしました。問題の写真や文章と一緒に送ってください。",
+                  );
+                }}
               >
                 <Icon name="copy" />
-                この問題の解答だけを作るプロンプト
+                写真や文章から問題と解答を作る
               </button>
-            )}
+              {hasBody && (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setSimilar(false);
+                      void copy(
+                        buildSolutionPrompt(input.body, extra),
+                        "下の問題文を入れたプロンプトをコピーしました。このまま送れます。",
+                      );
+                    }}
+                  >
+                    <Icon name="copy" />
+                    この問題の解答を作る
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setSimilar(true);
+                      void copy(
+                        buildSimilarPrompt(input, known),
+                        "下の問題文と解答を入れたプロンプトをコピーしました。返ってきた文は「新しい問題として取り込む」で取り込んでください。この問題は変わりません。",
+                      );
+                    }}
+                  >
+                    <Icon name="copy" />
+                    この問題の類題を作る
+                  </button>
+                </>
+              )}
+            </div>
+            <details>
+              <summary className="hint cursor-pointer">プロンプトを見る</summary>
+              <textarea
+                className="field mt-2 font-mono text-xs"
+                aria-label="プロンプト"
+                rows={8}
+                readOnly
+                value={prompt}
+              />
+            </details>
           </div>
-          <details>
-            <summary className="hint cursor-pointer">プロンプトを見る</summary>
-            <textarea
-              className="field mt-2 font-mono text-xs"
-              aria-label="プロンプト"
-              rows={8}
-              readOnly
-              value={prompt}
-            />
-          </details>
         </section>
-        <section className="space-y-3">
+        <section className="flex flex-col gap-3">
           <p className="flex items-start gap-2">
-            <span className="step">2</span>
+            <span className="step">3</span>
             返ってきた文を貼り付けて取り込む
           </p>
           <textarea
-            className="field font-mono text-xs"
+            className="field min-h-40 flex-1 font-mono text-xs"
             aria-label="AIの出力"
             placeholder="ここに貼り付け"
-            rows={5}
             value={output}
             onChange={(e) => setOutput(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="btn btn-main" disabled={!output.trim()} onClick={load}>
-              取り込む
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={`btn ${similar ? "" : "btn-main"}`}
+              disabled={!output.trim()}
+              onClick={() => load(onImport)}
+            >
+              {hasBody ? "この問題に取り込む" : "取り込む"}
             </button>
-            <span className="hint">下の欄が、取り込んだ内容に置き換わります。</span>
+            {hasBody && (
+              <button
+                type="button"
+                className={`btn ${similar ? "btn-main" : ""}`}
+                disabled={!output.trim()}
+                onClick={() => load(onImportAsNew)}
+              >
+                新しい問題として取り込む
+              </button>
+            )}
           </div>
+          {hasBody && (
+            <p className="hint">
+              「この問題に取り込む」を押すと、下の欄が取り込んだ内容に置き換わります。
+            </p>
+          )}
         </section>
       </div>
       {message && (

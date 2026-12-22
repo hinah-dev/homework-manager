@@ -11,14 +11,14 @@ export function AssignmentTable({
   /** 1人の生徒の履歴として見せるときの、その生徒の名前 */
   studentName?: string;
 }) {
-  if (assignments.length === 0) return <p>まだ課題を出していません。</p>;
+  if (assignments.length === 0) return <p>まだ宿題を出していません。</p>;
   return (
     <div className="overflow-x-auto">
       <table className="list">
         <thead>
           <tr>
             <th>作成日</th>
-            <th>課題</th>
+            <th>宿題</th>
             <th>{studentName ? "問題" : "生徒"}</th>
             <th>期限</th>
             <th>PDF</th>

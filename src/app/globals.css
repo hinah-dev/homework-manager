@@ -49,6 +49,9 @@ body {
   .btn-main {
     @apply border-accent bg-accent text-white hover:bg-accent-dark disabled:hover:bg-accent;
   }
+  .btn-danger {
+    @apply border-red-300 text-red-700 hover:border-red-700 hover:bg-red-50;
+  }
   .btn-small {
     @apply px-2.5 py-1 text-sm font-normal;
   }
@@ -63,6 +66,31 @@ body {
   }
   .badge-warn {
     @apply bg-amber-100 text-amber-900;
+  }
+  .badge-draft {
+    @apply bg-amber-200 font-bold text-amber-950;
+  }
+  .badge-transfer {
+    @apply bg-violet-100 font-bold text-violet-800;
+  }
+  .badge-exam {
+    @apply bg-green-100 font-bold text-green-800;
+  }
+  .card-draft {
+    @apply border-amber-400 bg-amber-50;
+  }
+  /* 行のどこを押しても開き、上に載せたボタンだけは別に押せる */
+  .row-card {
+    @apply relative flex flex-wrap items-center gap-x-4 gap-y-2 py-4 hover:border-accent;
+  }
+  .row-link {
+    @apply min-w-0 flex-1 basis-60 space-y-2 after:absolute after:inset-0;
+  }
+  .row-actions {
+    @apply flex items-center gap-4;
+  }
+  .row-actions button {
+    @apply relative z-10;
   }
   .chip {
     @apply cursor-pointer rounded-full border border-neutral-400 bg-white px-3 py-1 text-sm hover:bg-neutral-100 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white;
@@ -95,7 +123,7 @@ body {
     @apply rounded border border-red-700 bg-red-50 px-3 py-2 text-red-700;
   }
   .notice {
-    @apply flex flex-wrap items-center gap-3 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3;
+    @apply text-amber-950 flex flex-wrap items-center gap-3 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3;
   }
 }
 

@@ -6,41 +6,32 @@ import { Icon } from "./icon";
 import { LinkSpinner } from "./loading";
 
 const TABS = [
-  { href: "/problems", label: "問題", active: (path: string) => path.startsWith("/problems") },
-  {
-    href: "/assignments/new",
-    label: "課題を作る",
-    active: (path: string) => path === "/assignments/new",
-  },
-  {
-    href: "/assignments",
-    label: "履歴",
-    active: (path: string) => path.startsWith("/assignments") && path !== "/assignments/new",
-  },
+  { href: "/problems", label: "問題" },
+  { href: "/assignments", label: "宿題管理" },
+  { href: "/students", label: "生徒登録" },
 ];
 
 export function Nav() {
   const path = usePathname();
-  const settings = path.startsWith("/students");
   return (
     <nav className="flex flex-1 items-stretch">
-      {TABS.map(({ href, label, active }) => (
+      {TABS.map(({ href, label }) => (
         <Link
           key={href}
           href={href}
           className="nav-tab pl-5"
-          aria-current={active(path) ? "page" : undefined}
+          aria-current={path.startsWith(href) ? "page" : undefined}
         >
           {label}
           <LinkSpinner />
         </Link>
       ))}
       <Link
-        href="/students"
+        href="/settings"
         className="nav-tab ml-auto pl-3"
         aria-label="設定"
-        title="設定（生徒の登録、ログアウト）"
-        aria-current={settings ? "page" : undefined}
+        title="設定（アカウント）"
+        aria-current={path.startsWith("/settings") ? "page" : undefined}
       >
         <Icon name="settings" />
         <span className="hidden sm:inline">設定</span>

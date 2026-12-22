@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   EMPTY_FILTER,
   filterProblems,
+  groupTags,
   rankTags,
   type ProblemFilter,
 } from "@/features/problems/filter";
@@ -40,4 +41,11 @@ test("キーワード、科目、単元、難易度、タグで絞り込む", ()
 
 test("よく使うタグから並べる", () => {
   expect(rankTags(problems)).toEqual(["頻出", "増減表"]);
+});
+
+test("志望校を足すと、志望校レベルの候補に加わる", () => {
+  const { purposes, levels, others } = groupTags(["頻出", "編入", "志望校：〇〇大"]);
+  expect(purposes).toEqual(["編入", "定期試験"]);
+  expect(levels.at(-1)).toBe("志望校：〇〇大");
+  expect(others).toEqual(["頻出"]);
 });

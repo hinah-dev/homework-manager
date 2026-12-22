@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
-import { formatDate, formatDay } from "@/lib/format";
+import { formatDateTime, formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
-export const metadata: Metadata = { title: "課題" };
+export const metadata: Metadata = { title: "宿題" };
 
 export default async function AssignmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,10 +18,10 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
   return (
     <div className="max-w-3xl space-y-5">
       <div className="space-y-2">
-        <BackLink href="/assignments">履歴</BackLink>
+        <BackLink href="/assignments">宿題管理</BackLink>
         <h1 className="title">{assignment.title}</h1>
         <p>
-          作成日 {formatDate(assignment.createdAt)}
+          作成 {formatDateTime(assignment.createdAt)}
           {assignment.dueOn && `　提出期限 ${formatDay(assignment.dueOn)}`}
         </p>
       </div>
@@ -61,7 +61,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
         </ol>
       </section>
       <Link className="btn" href={`/assignments/new?from=${id}`}>
-        複製して新しい課題を作る
+        複製して新しい宿題を作る
       </Link>
     </div>
   );

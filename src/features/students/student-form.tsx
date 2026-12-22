@@ -3,11 +3,13 @@
 import { useActionState } from "react";
 import { Spinner } from "@/components/loading";
 import { saveStudent } from "./actions";
+import { COURSES, courseBorder } from "./course";
 
 type Student = {
   id: string;
   display_name: string;
   discord_name: string | null;
+  course: string | null;
   memo: string;
   is_active: boolean;
 };
@@ -34,6 +36,26 @@ export function StudentForm({ student }: { student?: Student }) {
           <input className="field" name="discord_name" defaultValue={student?.discord_name ?? ""} />
         </label>
       </div>
+      <fieldset>
+        <legend className="label">コース</legend>
+        <div className="flex flex-wrap gap-3">
+          {COURSES.map((c) => (
+            <label
+              key={c.value}
+              className={`choice flex items-center gap-2 border-l-4 px-4 py-2.5 font-bold ${courseBorder(c.value)}`}
+            >
+              <input
+                type="radio"
+                name="course"
+                value={c.value}
+                defaultChecked={student?.course === c.value}
+                required
+              />
+              {c.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className="block">
         <span className="label">メモ</span>
         <textarea className="field" name="memo" rows={3} defaultValue={student?.memo} />
@@ -41,7 +63,7 @@ export function StudentForm({ student }: { student?: Student }) {
       {student && (
         <label className="flex items-center gap-1.5">
           <input type="checkbox" name="is_active" defaultChecked={student.is_active} />
-          指導中（外すと、課題を作るときの一覧に出なくなります）
+          指導中（外すと、宿題を作るときの一覧に出なくなります）
         </label>
       )}
       {error && (

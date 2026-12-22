@@ -13,6 +13,23 @@ function read<T>(key: string): Stored<T> | null {
   }
 }
 
+/** 画面の外から下書きを作る。残せなければ false */
+export function writeDraft<T extends object>(key: string, initial: T, patch: Partial<T>): boolean {
+  try {
+    const stored = { base: JSON.stringify(initial), value: { ...initial, ...patch } };
+    localStorage.setItem(PREFIX + key, JSON.stringify(stored));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const readDraft = <T>(key: string) => read<T>(key)?.value ?? null;
+
+export function removeDraft(key: string) {
+  localStorage.removeItem(PREFIX + key);
+}
+
 /** 下書きが残っているキーの一覧 */
 export function draftKeys(): string[] {
   try {

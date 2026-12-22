@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useState, useTransition } from "react";
 import { Content } from "@/components/content/content";
 import { Loading, Spinner } from "@/components/loading";
-import { useDraft, useHydrated } from "@/lib/draft";
-import { saveProblem, setArchived, type ProblemInput } from "./actions";
+import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
+import { saveProblem, type ProblemInput } from "./actions";
 import { AiPanel } from "./ai-panel";
-import { unique } from "./filter";
+import { isPresetTag, unique } from "./filter";
 import { MarkdownField } from "./markdown-field";
+import { newDraftKey, newProblemUrl } from "./new-draft";
 import { TagField } from "./tag-field";
+import { TrashButton } from "./trash-button";
 
 const EMPTY: ProblemInput = {
   subject: "",
@@ -23,8 +25,10 @@ const EMPTY: ProblemInput = {
 
 type Props = {
   id?: string | null;
+  /** 新しい問題の下書きの名前 */
+  draftName?: string;
   initial?: ProblemInput;
-  archived?: boolean;
+  trashed?: boolean;
   units: { subject: string; unit: string }[];
   tags: string[];
 };
@@ -33,19 +37,58 @@ export function ProblemEditor(props: Props) {
   return useHydrated() ? <Editor {...props} /> : <Loading />;
 }
 
-function Editor({ id = null, initial = EMPTY, archived = false, units, tags }: Props) {
+function Editor({
+  id = null,
+  draftName = "",
+  initial = EMPTY,
+  trashed = false,
+  units,
+  tags,
+}: Props) {
   const router = useRouter();
-  const draft = useDraft(`problem:${id ?? "new"}`, initial);
+  const draft = useDraft(id ? `problem:${id}` : newDraftKey(draftName), initial);
   const { value: input, dirty } = draft;
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const [saving, startSaving] = useTransition();
-  const [archiving, startArchiving] = useTransition();
-  const pending = saving || archiving;
+  const [pending, startSaving] = useTransition();
 
   const set = (patch: Partial<ProblemInput>) => {
     draft.update(patch);
     setMessage(null);
   };
+
+  /** 用途と志望校レベルは教師が付けるので、取り込んでも残す */
+  const withPresetTags = (parsed: Partial<ProblemInput>) => ({
+    ...parsed,
+    ...(parsed.tags && {
+      tags: unique([...input.tags.filter(isPresetTag), ...parsed.tags]),
+    }),
+  });
+
+  function importAsNew(parsed: Partial<ProblemInput>) {
+    const name = crypto.randomUUID();
+    const { subject, unit, difficulty } = input;
+    const patch = { subject, unit, difficulty, tags: input.tags.filter(isPresetTag) };
+    if (writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withPresetTags(parsed) })) {
+      router.push(newProblemUrl(name));
+    } else {
+      setMessage({ error: true, text: "この端末に下書きを残せないため、取り込めませんでした。" });
+    }
+  }
+
+  const discardButton = (
+    <button
+      type="button"
+      className="btn btn-danger"
+      disabled={pending}
+      onClick={() => {
+        if (!confirm("まだ保存していない内容が消えます。元には戻せません。破棄しますか？")) return;
+        draft.discard();
+        setMessage(null);
+      }}
+    >
+      {id ? "変更を破棄する" : "破棄して最初から書く"}
+    </button>
+  );
 
   function save() {
     if (pending) return;
@@ -75,19 +118,30 @@ function Editor({ id = null, initial = EMPTY, archived = false, units, tags }: P
       }}
     >
       {/* 新しい問題は、保存すると編集画面へ移る。その間の入力が消えないよう止めておく */}
-      <fieldset className="space-y-5" disabled={saving && id === null}>
+      <fieldset className="space-y-5" disabled={pending && id === null}>
+        {trashed && (
+          <div role="status" className="notice">
+            <span>この問題はゴミ箱に入っています。宿題を作る画面には出ません。</span>
+            <TrashButton id={id!} title={input.title} trashed />
+          </div>
+        )}
         {draft.restored && (
-          <p role="status" className="notice">
+          <div role="status" className="notice">
             <span>
+              <strong>編集途中です。</strong>
               前に書きかけた内容を表示しています。まだ保存していません。
               {draft.outdated && "書きかけた後に、この問題は別の内容で保存されています。"}
             </span>
-            <button type="button" className="btn btn-small" onClick={draft.discard}>
-              {id ? "保存済みの内容に戻す" : "消して最初から書く"}
-            </button>
-          </p>
+            {discardButton}
+          </div>
         )}
-        <AiPanel units={units} tags={tags} body={input.body} onImport={set} />
+        <AiPanel
+          units={units}
+          tags={tags}
+          input={input}
+          onImport={(parsed) => set(withPresetTags(parsed))}
+          onImportAsNew={importAsNew}
+        />
         <section className="card space-y-5">
           <h2 className="card-title">問題の情報</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-[1fr_10rem_12rem_7rem]">
@@ -159,15 +213,20 @@ function Editor({ id = null, initial = EMPTY, archived = false, units, tags }: P
           onChange={(body) => set({ body })}
         />
         <ContentCard
+          solution
           label="解答"
           hint="解答のプリントに載ります。"
           value={input.solution}
           onChange={(solution) => set({ solution })}
         />
 
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-white px-4 py-3 sm:mx-0 sm:rounded-t-lg sm:border-x">
+        <div
+          className={`sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t px-4 py-3 sm:mx-0 sm:rounded-t-lg sm:border-x ${
+            dirty ? "border-amber-400 bg-amber-50" : "border-line bg-white"
+          }`}
+        >
           <button className="btn btn-main min-w-28" disabled={pending || (id !== null && !dirty)}>
-            {saving && <Spinner />}
+            {pending && <Spinner />}
             保存
           </button>
           {message && (
@@ -177,7 +236,7 @@ function Editor({ id = null, initial = EMPTY, archived = false, units, tags }: P
           )}
           {!message && dirty && !draft.failed && (
             <span>
-              保存していない変更があります。
+              <strong>{id ? "編集途中です。" : "まだ保存していません。"}</strong>
               <span className="hint">この端末に残るので、別の画面へ移っても続きを書けます。</span>
             </span>
           )}
@@ -186,21 +245,18 @@ function Editor({ id = null, initial = EMPTY, archived = false, units, tags }: P
               この端末に下書きを残せません。移動する前に保存してください。
             </span>
           )}
-          {id && (
-            <button
-              type="button"
-              className="btn ml-auto"
-              disabled={pending}
-              onClick={() =>
-                startArchiving(async () => {
-                  await setArchived(id, !archived);
-                })
-              }
-            >
-              {archiving && <Spinner />}
-              {archived ? "アーカイブから戻す" : "アーカイブする"}
-            </button>
-          )}
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            {dirty && !draft.restored && discardButton}
+            {id && !trashed && (
+              <TrashButton
+                id={id}
+                title={input.title}
+                trashed={false}
+                disabled={pending}
+                onDone={() => router.push("/problems")}
+              />
+            )}
+          </span>
         </div>
       </fieldset>
     </form>
@@ -208,11 +264,13 @@ function Editor({ id = null, initial = EMPTY, archived = false, units, tags }: P
 }
 
 function ContentCard({
+  solution = false,
   label,
   hint,
   value,
   onChange,
 }: {
+  solution?: boolean;
   label: string;
   hint: string;
   value: string;
@@ -231,7 +289,7 @@ function ContentCard({
           <p className="mb-2 flex min-h-8 items-center text-sm font-bold">プリントでの見え方</p>
           <div className="min-h-56 flex-1 rounded border border-line p-5">
             {preview.trim() ? (
-              <Content markdown={preview} />
+              <Content markdown={preview} solution={solution} />
             ) : (
               <p className="hint">左に入力すると、ここに表示されます。</p>
             )}

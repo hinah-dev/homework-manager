@@ -19,6 +19,7 @@
     "@sparticuz/chromium": "^158.0.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "hast-util-from-html-isomorphic": "^2.0.0",
     "katex": "^0.16.47",
     "next": "16.5.3",
     "puppeteer-core": "^26.3.0",

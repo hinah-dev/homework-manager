@@ -55,11 +55,14 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   ).toBe(1);
   await page.getByLabel("タグ（").fill(`タグ${tag}`);
   await page.getByLabel("タグ（").press("Enter");
+  await page.getByRole("button", { name: "難関", exact: true }).click();
   // 保存しないで移動しても、戻れば続きから書ける
   await page.getByRole("link", { name: "問題", exact: true }).click();
   await page
-    .getByRole("link", { name: second })
-    .filter({ hasText: "保存していない変更あり" })
+    .getByRole("listitem")
+    .filter({ hasText: second })
+    .filter({ hasText: "編集途中です" })
+    .getByRole("link")
     .click();
   await expect(page.getByText("前に書きかけた内容を表示しています。")).toBeVisible();
   await expect(image).toBeVisible();
@@ -68,7 +71,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.getByRole("link", { name: "問題", exact: true }).click();
   await page.getByRole("button", { name: `タグ${tag}` }).click();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByText("保存していない変更あり")).toHaveCount(0);
+  await expect(page.getByText("編集途中です")).toHaveCount(0);
   // 使ったタグは、次の問題で候補に出る
   await page.getByRole("link", { name: "新しい問題" }).click();
   await page.getByLabel("タグ（").fill(tag);
@@ -78,16 +81,17 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.goto("/students");
   await openStudentForm(page);
   await page.getByLabel("名前", { exact: true }).fill(student);
+  await page.getByLabel("編入コース").check();
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
-  await page.getByRole("main").getByRole("link", { name: "課題を作る" }).click();
+  await page.getByRole("main").getByRole("link", { name: "宿題を作る" }).click();
 
   await expect(page.getByLabel(student)).toBeChecked();
   await page.getByLabel("キーワード").fill(tag);
   await page.getByRole("checkbox", { name: first }).check();
   await page.getByRole("checkbox", { name: second }).check();
   await page.getByRole("button", { name: `${second}を上へ` }).click();
-  await page.getByLabel("課題名").fill(`第1回 ${tag}`);
+  await page.getByLabel("宿題名").fill(`第1回 ${tag}`);
   await page.getByLabel("提出期限").fill("2027-01-08");
   // 生徒が1人なら、宿題と回答がそのまま保存される
   const downloads: Download[] = [];
@@ -112,18 +116,18 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
 
   // 編集画面でも、AIのプロンプトを使える
   await page.getByRole("link", { name: first }).click();
-  await expect(page.getByRole("button", { name: "この問題の解答だけを作る" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "この問題の解答を作る" })).toBeVisible();
   await page.goBack();
 
   // 次に選ぶとき、出題済みだと分かる
-  await page.getByRole("link", { name: "複製して新しい課題を作る" }).click();
+  await page.getByRole("link", { name: "複製して新しい宿題を作る" }).click();
   await expect(page.getByText("（2問）")).toBeVisible();
   await page.getByLabel("キーワード").fill(tag);
   await expect(page.getByText("出題済み")).toHaveCount(2);
   await page.getByLabel("出したことのある問題を隠す").check();
   await expect(page.getByText("該当する問題はありません。")).toBeVisible();
 
-  await page.getByRole("link", { name: "履歴" }).click();
+  await page.getByRole("link", { name: "宿題管理" }).first().click();
   await expect(page.getByRole("row").filter({ hasText: `第1回 ${tag}` })).toContainText(student);
 });
 
@@ -135,6 +139,7 @@ test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ p
     await page.goto("/students");
     await openStudentForm(page);
     await page.getByLabel("名前", { exact: true }).fill(name);
+    await page.getByLabel("編入コース").check();
     await page.getByRole("button", { name: "登録" }).click();
     await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
   }
@@ -142,7 +147,7 @@ test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ p
   await page.getByLabel(`甲 ${tag}`).check();
   await page.getByLabel(`乙 ${tag}`).check();
   await page.getByRole("checkbox", { name: `共通 ${tag}` }).check();
-  await page.getByLabel("課題名").fill(`二人 ${tag}`);
+  await page.getByLabel("宿題名").fill(`二人 ${tag}`);
   const names: string[] = [];
   page.on("download", (download) => names.push(download.suggestedFilename()));
   await page.getByRole("button", { name: "PDFを作る" }).click();
@@ -152,18 +157,19 @@ test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ p
   expect(names.filter((n) => n.includes(`甲 ${tag}`))).toHaveLength(2);
 });
 
-test("数式に誤りがあれば、課題を記録せずに知らせる", async ({ page }) => {
+test("数式に誤りがあれば、宿題を記録せずに知らせる", async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
   await addProblem(page, `誤り ${tag}`, "$\\frac{1}$", "");
   await page.goto("/students");
   await openStudentForm(page);
   await page.getByLabel("名前", { exact: true }).fill(`生徒 ${tag}`);
+  await page.getByLabel("編入コース").check();
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
-  await page.getByRole("main").getByRole("link", { name: "課題を作る" }).click();
+  await page.getByRole("main").getByRole("link", { name: "宿題を作る" }).click();
   await page.getByRole("checkbox", { name: `誤り ${tag}` }).check();
-  await page.getByLabel("課題名").fill(`失敗 ${tag}`);
+  await page.getByLabel("宿題名").fill(`失敗 ${tag}`);
   await page.getByRole("button", { name: "PDFを作る" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText(`「誤り ${tag}」の問題文`);
   await page.goto("/assignments");
@@ -187,15 +193,80 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue().catch(() => {});
   });
-  await page.getByRole("link", { name: "設定" }).click();
+  await page.getByRole("link", { name: "生徒登録" }).click();
   await expect(
     page.getByText("読み込み中…").or(page.locator("header .spinner:visible")).first(),
   ).toBeVisible({ timeout: 1000 });
-  await expect(page.getByRole("heading", { name: "設定" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "生徒登録" })).toBeVisible();
 });
 
 test("教師として登録されていないアカウントには何も見せない", async ({ page }) => {
   await login(page, false);
   await expect(page.getByText("教師として登録されていません")).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);
+});
+
+test("書きかけの問題は一覧に残り、類題の取り込み、破棄、ゴミ箱からの復元ができる", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const tag = crypto.randomUUID().slice(0, 8);
+  await login(page, true);
+  await addProblem(page, `元 ${tag}`, "$x^2=1$ を解け。", "因数分解する。$x=\\pm1$");
+  const row = (name: string) => page.getByRole("listitem").filter({ hasText: `${name} ${tag}` });
+  await page.getByRole("button", { name: "定期試験", exact: true }).click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText("保存しました。")).toBeVisible();
+
+  // 類題のプロンプトには、元の問題と解答と、自由に書いた指示が入る
+  await page.getByLabel("AIへの特別な指示").fill(`指示 ${tag}`);
+  await page.getByRole("button", { name: "この問題の類題を作る" }).click();
+  await expect(page.getByText("この問題は変わりません。")).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  for (const text of ["類題を1問作り", "$x^2=1$ を解け。", "因数分解する。", `指示 ${tag}`]) {
+    expect(prompt).toContain(text);
+  }
+  await page
+    .getByLabel("AIの出力")
+    .fill(
+      `【題名】類題 ${tag}\n【タグ】因数分解\n【問題文】\n$x^2=4$ を解け。\n【解答】\n<svg viewBox="0 0 10 10" onclick="x"><circle cx="5" cy="5" r="4"/></svg>`,
+    );
+  await page.getByRole("button", { name: "新しい問題として取り込む" }).click();
+  await expect(page.getByLabel("題名")).toHaveValue(`類題 ${tag}`);
+  await expect(page.getByLabel("科目")).toHaveValue("数学");
+  await expect(page.getByRole("button", { name: "定期試験", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const figure = page.getByRole("group", { name: "解答のプレビュー" }).locator("svg.figure");
+  await expect(figure.locator("circle")).toHaveCount(1);
+  await expect(figure).not.toHaveAttribute("onclick", /./);
+
+  // 保存しなくても一覧に出る。「新しい問題」は白紙から始まる
+  await page.getByRole("link", { name: "問題", exact: true }).click();
+  await expect(row("類題")).toContainText("まだ保存していません");
+  await expect(row("元")).toContainText("定期試験");
+  await page.getByRole("link", { name: "新しい問題" }).click();
+  await expect(page.getByLabel("題名")).toHaveValue("");
+  await page.getByRole("link", { name: "問題", exact: true }).click();
+  page.on("dialog", (dialog) => dialog.accept());
+  await row("類題").getByRole("button", { name: "下書きを破棄" }).click();
+  await expect(row("類題")).toHaveCount(0);
+
+  // 編集の破棄
+  await row("元").getByRole("link").click();
+  await page.getByLabel("題名").fill("書きかけ");
+  await page.getByRole("button", { name: "変更を破棄する" }).click();
+  await expect(page.getByLabel("題名")).toHaveValue(`元 ${tag}`);
+
+  await page.getByRole("button", { name: "削除" }).click();
+  await expect(page).toHaveURL(/\/problems$/);
+  await expect(page.getByRole("button", { name: /ゴミ箱を見る/ })).toBeVisible();
+  await expect(row("元")).toHaveCount(0);
+  await page.getByRole("button", { name: /ゴミ箱を見る/ }).click();
+  await row("元").getByRole("button", { name: "元に戻す" }).click();
+  await expect(row("元")).toHaveCount(0);
+  await page.getByRole("button", { name: "問題の一覧へ戻る" }).click();
+  await expect(row("元")).toHaveCount(1);
 });

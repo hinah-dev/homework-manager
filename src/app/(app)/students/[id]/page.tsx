@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { AssignmentTable } from "@/features/assignments/assignment-table";
 import { listAssignments } from "@/features/assignments/queries";
+import { CourseBadge } from "@/features/students/course";
 import { StudentForm } from "@/features/students/student-form";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -22,17 +23,20 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   if (!student.data) notFound();
   return (
     <div className="space-y-5">
-      <BackLink href="/students">設定</BackLink>
+      <BackLink href="/students">生徒登録</BackLink>
       <div className="flex items-center justify-between">
-        <h1 className="title">{student.data.display_name}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="title">{student.data.display_name}</h1>
+          <CourseBadge course={student.data.course} />
+        </div>
         {student.data.is_active && (
           <Link className="btn btn-main" href={`/assignments/new?student=${id}`}>
-            課題を作る
+            宿題を作る
           </Link>
         )}
       </div>
       <section className="card space-y-4">
-        <h2 className="card-title">出した課題</h2>
+        <h2 className="card-title">出した宿題</h2>
         <AssignmentTable
           assignments={assignments.filter((a) => a.students.some((s) => s.id === id))}
           studentName={student.data.display_name}

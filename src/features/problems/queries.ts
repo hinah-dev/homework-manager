@@ -10,7 +10,7 @@ export type ProblemRow = {
   body: string;
   difficulty: number | null;
   tags: string[];
-  archived: boolean;
+  trashed: boolean;
   updatedAt: string;
 };
 
@@ -34,7 +34,7 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
       body: r.body_md,
       difficulty: r.difficulty,
       tags: r.tags,
-      archived: r.archived_at !== null,
+      trashed: r.archived_at !== null,
       updatedAt: r.updated_at,
     }))
     .sort(

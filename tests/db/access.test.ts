@@ -172,3 +172,10 @@ test("タグは空と重複を除き、付けた順に残る", async () => {
   const { data } = await teacher.from("problems").select("tags").eq("id", id).single();
   expect(data?.tags).toEqual(["頻出", "増減表"]);
 });
+
+test("生徒のコースは、編入か定期試験だけを受け付ける", async () => {
+  const set = (course: string | null) =>
+    teacher.from("students").update({ course }).eq("id", student);
+  expect((await set("transfer")).error).toBeNull();
+  expect((await set("other")).error?.code).toBe("23514");
+});

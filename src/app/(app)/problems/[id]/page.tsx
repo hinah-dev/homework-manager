@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { ProblemEditor } from "@/features/problems/problem-editor";
 import { listTags, listUnits } from "@/features/problems/queries";
-import { formatDate } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -41,11 +41,16 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
     <div className="space-y-8">
       <div className="space-y-5">
         <BackLink href="/problems">問題の一覧</BackLink>
-        <h1 className="title">問題の編集</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h1 className="title">問題の編集</h1>
+          <p className="hint">
+            作成 {formatDateTime(p.created_at)}　更新 {formatDateTime(p.updated_at)}
+          </p>
+        </div>
         <ProblemEditor
           key={id}
           id={id}
-          archived={p.archived_at !== null}
+          trashed={p.archived_at !== null}
           units={units}
           tags={tags}
           initial={{
@@ -67,15 +72,15 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
           <table className="list">
             <thead>
               <tr>
-                <th>日付</th>
-                <th>課題</th>
+                <th>日時</th>
+                <th>宿題</th>
                 <th>生徒</th>
               </tr>
             </thead>
             <tbody>
               {issued.map((a) => (
                 <tr key={a.id}>
-                  <td className="whitespace-nowrap">{formatDate(a.created_at)}</td>
+                  <td className="whitespace-nowrap">{formatDateTime(a.created_at)}</td>
                   <td>
                     <Link className="link" href={`/assignments/${a.id}`}>
                       {a.title}

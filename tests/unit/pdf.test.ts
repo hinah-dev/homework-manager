@@ -80,6 +80,24 @@ describe("PDF", () => {
     );
   });
 
+  const countPages = (pdf: Uint8Array) =>
+    Buffer.from(pdf)
+      .toString("latin1")
+      .match(/\/Type\s*\/Page\b/g)!.length;
+
+  test("1ページを超える解答や問題文も、見出しのすぐ下から始める", async () => {
+    // 45行は1ページと少し。見出しの後で改ページすると3ページになる
+    const long = Array(45).fill("行").join("\n\n");
+    const problems = [{ title: "D", body: long, solution: long }];
+    const pdfs = await generatePdfs(
+      { ...input, problems },
+      ["problems", "solutions"],
+      async () => null,
+    );
+    expect(countPages(pdfs.problems)).toBe(2);
+    expect(countPages(pdfs.solutions)).toBe(2);
+  });
+
   test("ファイル名は、日本時間の出題日と、使える文字だけにする", () => {
     expect(pdfFileName("problems", "山田 太郎", "2026-12-21T15:30:00Z")).toBe(
       "宿題_山田 太郎_2026-12-22出題.pdf",

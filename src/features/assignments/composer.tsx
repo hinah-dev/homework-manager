@@ -9,6 +9,7 @@ import { Icon } from "@/components/icon";
 import { FilterFields } from "@/features/problems/filter-fields";
 import { ProblemBadges } from "@/features/problems/problem-badges";
 import type { ProblemRow } from "@/features/problems/queries";
+import { CourseBadge, courseBorder } from "@/features/students/course";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated } from "@/lib/draft";
 import { formatDate } from "@/lib/format";
@@ -17,7 +18,7 @@ import { downloadPdfs } from "./pdf-downloads";
 
 type Props = {
   draftKey: string;
-  students: { id: string; name: string }[];
+  students: { id: string; name: string; course: string | null }[];
   problems: ProblemRow[];
   issued: { studentId: string; problemId: string; lastIssuedAt: string }[];
   initial: { title: string | null; studentIds: string[]; problemIds: string[] };
@@ -37,7 +38,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
   const router = useRouter();
   const draft = useDraft(`assignment:${draftKey}`, { ...initial, dueOn: "", onePerPage: false });
   const { dueOn, onePerPage } = draft.value;
-  // 書きかけている間に消えた生徒や、アーカイブした問題は外す
+  // 書きかけている間に消えた生徒や、ゴミ箱に移した問題は外す
   const studentIds = draft.value.studentIds.filter((id) => students.some((s) => s.id === id));
   const problemIds = draft.value.problemIds.filter((id) => problems.some((p) => p.id === id));
   // 名前を付けていなければ、作る日の日付を使う
@@ -87,7 +88,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
           onePerPage,
         }).catch(() => ({
           error:
-            "通信が途切れました。履歴に課題ができていないか確認してから、もう一度試してください。",
+            "通信が途切れました。宿題管理に宿題ができていないか確認してから、もう一度試してください。",
         }));
         if ("error" in result) {
           // 作り終えた生徒を外し、もう一度押せば残りだけ作れるようにする
@@ -124,14 +125,17 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
             <p>
               先に
               <Link className="link" href="/students">
-                設定
+                生徒登録
               </Link>
               で生徒を登録してください。
             </p>
           )}
           <div className="flex flex-wrap gap-3">
             {students.map((s) => (
-              <label key={s.id} className="choice flex items-center gap-2 px-4 py-2.5 font-bold">
+              <label
+                key={s.id}
+                className={`choice flex items-center gap-2 border-l-4 px-4 py-2.5 font-bold ${courseBorder(s.course)}`}
+              >
                 <input
                   type="checkbox"
                   className="size-4"
@@ -139,6 +143,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
                   onChange={() => setStudentIds(toggle(studentIds, s.id))}
                 />
                 {s.name}
+                <CourseBadge course={s.course} />
               </label>
             ))}
           </div>
@@ -204,7 +209,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
           確かめて作る
         </h2>
         <label className="block">
-          <span className="label">課題名（PDFの表題になります）</span>
+          <span className="label">宿題名（PDFの表題になります）</span>
           <input
             className="field"
             value={title}
@@ -276,8 +281,12 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
             {draft.failed
               ? "選んだ内容をこの端末に残せません。移動すると消えます。"
               : "選んだ内容はこの端末に残ります。"}
-            <button type="button" className="link ml-2 cursor-pointer" onClick={draft.discard}>
-              最初から選び直す
+            <button
+              type="button"
+              className="ml-2 cursor-pointer text-red-700 underline underline-offset-4 hover:no-underline"
+              onClick={draft.discard}
+            >
+              選んだ内容を破棄する
             </button>
           </p>
         )}

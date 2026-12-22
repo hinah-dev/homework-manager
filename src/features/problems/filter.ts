@@ -48,3 +48,20 @@ export function rankTags(problems: { tags: string[] }[]): string[] {
     .sort(([a, m], [b, n]) => n - m || a.localeCompare(b, "ja"))
     .map(([tag]) => tag);
 }
+
+/** 初めから選べるタグ */
+export const PURPOSE_TAGS = ["編入", "定期試験"];
+export const LEVEL_PREFIX = "志望校：";
+const LEVEL_TAGS = ["基礎", "標準", "難関", "最難関"].map((level) => LEVEL_PREFIX + level);
+
+export const isPresetTag = (tag: string) =>
+  PURPOSE_TAGS.includes(tag) || tag.startsWith(LEVEL_PREFIX);
+
+/** 用途、志望校レベル、そのほかに分ける。「志望校：〇〇大」のように足したものもレベルに入る */
+export function groupTags(tags: string[]) {
+  return {
+    purposes: PURPOSE_TAGS,
+    levels: unique([...LEVEL_TAGS, ...tags.filter((t) => t.startsWith(LEVEL_PREFIX))]),
+    others: tags.filter((t) => !isPresetTag(t)),
+  };
+}

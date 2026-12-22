@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { BackLink } from "@/components/back-link";
 import { Composer } from "@/features/assignments/composer";
 import { getAssignment } from "@/features/assignments/queries";
 import { listProblems } from "@/features/problems/queries";
 import { createClient, fetchAll } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
-export const metadata: Metadata = { title: "課題を作る" };
+export const metadata: Metadata = { title: "宿題を作る" };
 // PDF の作成はこのページから呼ばれる
 export const maxDuration = 120;
 
@@ -18,8 +19,9 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
     fetchAll((a, b) =>
       supabase
         .from("students")
-        .select("id, display_name")
+        .select("id, display_name, course")
         .eq("is_active", true)
+        .order("course")
         .order("display_name")
         .order("id")
         .range(a, b),
@@ -35,7 +37,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
     ),
     typeof from === "string" && isUuid(from) ? getAssignment(supabase, from) : null,
   ]);
-  const problems = allProblems.filter((p) => !p.archived);
+  const problems = allProblems.filter((p) => !p.trashed);
   const active = new Set(students.map((s) => s.id));
   const usable = new Set(problems.map((p) => p.id));
   const studentIds = source
@@ -46,11 +48,12 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-5">
-      <h1 className="title">課題を作る</h1>
+      <BackLink href="/assignments">宿題管理</BackLink>
+      <h1 className="title">宿題を作る</h1>
       <Composer
         key={`${student}-${from}`}
         draftKey={source ? `from:${source.id}` : (studentIds[0] ?? "new")}
-        students={students.map((s) => ({ id: s.id, name: s.display_name }))}
+        students={students.map((s) => ({ id: s.id, name: s.display_name, course: s.course }))}
         problems={problems}
         issued={issued.map((i) => ({
           studentId: i.student_id,

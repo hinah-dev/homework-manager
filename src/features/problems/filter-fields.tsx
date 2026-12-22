@@ -1,6 +1,7 @@
 "use client";
 
-import { rankTags, unique, type ProblemFilter } from "./filter";
+import { groupTags, rankTags, unique, type ProblemFilter } from "./filter";
+import { TagChips } from "./tag-chips";
 
 export function FilterFields({
   problems,
@@ -14,7 +15,12 @@ export function FilterFields({
   const subjects = unique(problems.map((p) => p.subject));
   const inSubject = problems.filter((p) => !value.subject || p.subject === value.subject);
   // 選択中のタグは、科目を変えて候補から外れても、外せるように残す
-  const tags = unique([...rankTags(inSubject), ...value.tags]);
+  const groups = groupTags(unique([...rankTags(inSubject), ...value.tags]));
+  const toggle = (tag: string) =>
+    onChange({
+      ...value,
+      tags: value.tags.includes(tag) ? value.tags.filter((t) => t !== tag) : [...value.tags, tag],
+    });
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_9rem_11rem_10rem]">
@@ -64,34 +70,9 @@ export function FilterFields({
           ))}
         </select>
       </div>
-      {tags.length > 0 && (
-        <div
-          role="group"
-          aria-label="タグで絞り込む"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          <span className="text-sm font-bold">タグ</span>
-          {tags.map((tag) => {
-            const selected = value.tags.includes(tag);
-            return (
-              <button
-                key={tag}
-                type="button"
-                className="chip"
-                aria-pressed={selected}
-                onClick={() =>
-                  onChange({
-                    ...value,
-                    tags: selected ? value.tags.filter((t) => t !== tag) : [...value.tags, tag],
-                  })
-                }
-              >
-                {tag}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <TagChips label="用途" tags={groups.purposes} selected={value.tags} onToggle={toggle} />
+      <TagChips label="志望校レベル" tags={groups.levels} selected={value.tags} onToggle={toggle} />
+      <TagChips label="タグ" tags={groups.others} selected={value.tags} onToggle={toggle} />
     </div>
   );
 }

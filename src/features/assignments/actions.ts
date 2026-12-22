@@ -13,12 +13,12 @@ export type AssignmentInput = {
   onePerPage: boolean;
 };
 
-/** 1人の生徒に出すPDFを作って保存し、課題として履歴に残す */
+/** 1人の生徒に出すPDFを作って保存し、宿題として履歴に残す */
 export async function createAssignment(
   input: AssignmentInput,
 ): Promise<{ id: string } | { error: string }> {
   if (!input.title.trim() || !input.studentId || input.problemIds.length === 0) {
-    return { error: "課題名を入力し、生徒と問題を1つ以上選んでください。" };
+    return { error: "宿題名を入力し、生徒と問題を1つ以上選んでください。" };
   }
   const supabase = await createClient();
   const [{ data: problems, error }, { data: student, error: studentError }] = await Promise.all([
@@ -83,7 +83,7 @@ export async function createAssignment(
     if (uploaded.length > 0) await supabase.storage.from("pdfs").remove(uploaded);
     if (error instanceof ContentError) return { error: error.message };
     console.error("createAssignment", error);
-    return { error: "PDFを作れませんでした。課題は記録していません。もう一度試してください。" };
+    return { error: "PDFを作れませんでした。宿題は記録していません。もう一度試してください。" };
   }
   revalidatePath("/", "layout");
   return { id };

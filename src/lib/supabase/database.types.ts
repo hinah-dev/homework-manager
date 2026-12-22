@@ -214,6 +214,7 @@ export type Database = {
       };
       students: {
         Row: {
+          course: string | null;
           created_at: string;
           discord_name: string | null;
           display_name: string;
@@ -223,6 +224,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          course?: string | null;
           created_at?: string;
           discord_name?: string | null;
           display_name: string;
@@ -231,6 +233,7 @@ export type Database = {
           memo?: string;
         };
         Update: {
+          course?: string | null;
           created_at?: string;
           discord_name?: string | null;
           display_name?: string;

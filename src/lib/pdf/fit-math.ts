@@ -16,7 +16,13 @@ export function fitMath(): string[] {
         display.classList.add("wrap");
         ratio = display.clientWidth / display.scrollWidth;
       }
-      if (ratio < 1) display.style.fontSize = `${Math.max(ratio * 0.98, SMALLEST)}em`;
+      // 字の幅は画素に丸められ、縮めた割合どおりにならないことがあるので、収まるまで繰り返す
+      let size = 1;
+      for (let i = 0; i < 4 && ratio < 1 && size > SMALLEST; i++) {
+        size = Math.max(size * ratio * 0.98, SMALLEST);
+        display.style.fontSize = `${size}em`;
+        ratio = display.clientWidth / display.scrollWidth;
+      }
     }
     for (const math of section.querySelectorAll<HTMLElement>(".katex")) {
       if (math.closest(".katex-display")) continue;

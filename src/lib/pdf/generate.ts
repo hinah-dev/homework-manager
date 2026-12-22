@@ -4,12 +4,14 @@ import type { Browser } from "puppeteer-core";
 import {
   ASSET_ORIGIN,
   buildPdfHtml,
+  CONTENT_HEIGHT_PX,
   CONTENT_WIDTH_PX,
   ContentError,
   type PdfInput,
   type PdfKind,
 } from "./document";
 import { fitMath } from "./fit-math";
+import { keepTogether } from "./keep-together";
 
 type LoadImage = (name: string) => Promise<{ body: Uint8Array; contentType: string } | null>;
 
@@ -96,6 +98,7 @@ export async function generatePdfs(
           `${overflowing.join("、")}に、用紙の幅に収まらない部分があります。式や表を分けてください。`,
         );
       }
+      await page.evaluate(keepTogether, CONTENT_HEIGHT_PX);
       const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
       if (missing.length > 0) {
         throw new Error(`PDFの素材を読み込めませんでした: ${missing.join(", ")}`);

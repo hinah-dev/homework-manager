@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { logout } from "@/app/login/actions";
+import { Logo, SITE_NAME } from "@/components/logo";
 import { Nav } from "@/components/nav";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,7 +22,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       <header className="bg-accent text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-stretch gap-x-6 px-4">
-          <p className="hidden items-center text-lg font-bold md:flex">問題管理</p>
+          <Link
+            href="/problems"
+            className="my-1.5 hidden items-center gap-2 border-r border-white/40 pr-6 text-lg font-bold sm:flex"
+          >
+            <Logo />
+            {SITE_NAME}
+          </Link>
           <Nav />
         </div>
       </header>

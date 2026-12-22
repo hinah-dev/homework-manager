@@ -7,6 +7,8 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { rehypeFigures } from "./figure";
+import { LIST_OFFSET, normalizeOutline } from "./outline";
 
 /** 本文中で画像を指す記法。`![図1](img:ファイル名)` */
 export const IMAGE_SCHEME = "img:";
@@ -32,6 +34,27 @@ function normalizeDisplayMath(markdown: string) {
  */
 function normalizeReferences(markdown: string) {
   return markdown.replace(/^([ \t]*\d+[.)][ \t]+)(\d+)[.)](?=[ \t]+\S)/gm, "$1($2)");
+}
+
+/** normalizeOutline が大きな番号で表した (i) と (a) のリストを、元の番号に戻す */
+function rehypeListKinds() {
+  return (tree: Root) => {
+    visit(tree, "element", (node: Element) => {
+      const start = Number(node.properties.start);
+      if (node.tagName !== "ol" || !(start > LIST_OFFSET.roman)) return;
+      const kind = start > LIST_OFFSET.alpha ? "alpha" : "roman";
+      node.properties = { className: [kind], start: start - LIST_OFFSET[kind] };
+    });
+  };
+}
+
+/** そのまま書かれた <svg> を、図のコードブロックにする */
+function normalizeFigures(markdown: string) {
+  return markdown.replace(
+    /(^[ \t]*```.*\n)?^([ \t]*)(<svg[\s>][^]*?<\/svg>)[ \t]*$/gm,
+    (whole, fence: string | undefined, indent: string, svg: string) =>
+      fence ? whole : `${indent}\`\`\`svg\n${indent}${svg}\n${indent}\`\`\``,
+  );
 }
 
 /** 画像は登録済みのものだけ、リンクは http(s) だけを通す */
@@ -102,18 +125,28 @@ function rehypeGlueMath() {
  * Markdown と LaTeX を HTML にする。画面のプレビューと PDF の両方がこれを使う。
  * 本文に書かれた生の HTML は出力しない。
  */
-export function renderMarkdown(markdown: string, imageBase = "/api/images/"): string {
+export function renderMarkdown(
+  markdown: string,
+  { solution = false, imageBase = "/api/images/" } = {},
+): string {
   return String(
     unified()
       .use(remarkParse)
       .use(remarkGfm)
       .use(remarkMath)
       .use(remarkRehype)
+      .use(rehypeListKinds)
+      .use(rehypeFigures)
       .use(rehypeSafeUrls, { imageBase })
       .use(rehypeKatex, katexOptions)
       .use(rehypeGlueMath)
       .use(rehypeStringify)
-      .processSync(normalizeReferences(normalizeDisplayMath(markdown))),
+      .processSync(
+        normalizeOutline(
+          normalizeFigures(normalizeReferences(normalizeDisplayMath(markdown))),
+          solution,
+        ),
+      ),
   );
 }
 

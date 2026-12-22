@@ -14,7 +14,7 @@ const COLUMNS = `id, title, due_on, created_at,
   assignment_students (students (id, display_name)),
   assignment_problems (position, problems (id, title))` as const;
 
-/** 新しい順の全課題 */
+/** 新しい順の全宿題 */
 export async function listAssignments(supabase: Supabase): Promise<AssignmentRow[]> {
   const rows = await fetchAll((from, to) =>
     supabase

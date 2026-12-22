@@ -38,12 +38,17 @@ export async function saveProblem(id: string | null, input: ProblemInput): Promi
   return { id: data };
 }
 
-export async function setArchived(id: string, archived: boolean) {
+/** 削除はゴミ箱へ移すだけにする。出題の記録から参照されていて、戻したいこともあるため */
+export async function setTrashed(id: string, trashed: boolean): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("problems")
-    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .update({ archived_at: trashed ? new Date().toISOString() : null })
     .eq("id", id);
-  if (error) throw error;
+  if (error) {
+    console.error("setTrashed", error);
+    return false;
+  }
   revalidatePath("/", "layout");
+  return true;
 }

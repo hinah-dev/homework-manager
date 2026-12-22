@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { groupTags, isPresetTag } from "./filter";
+import { TagChips } from "./tag-chips";
 
 const MAX_CANDIDATES = 20;
 
@@ -20,14 +22,22 @@ export function TagField({
     if (next.length > value.length) onChange(next);
     setText("");
   };
+  const toggle = (tag: string) =>
+    onChange(value.includes(tag) ? value.filter((t) => t !== tag) : [...value, tag]);
+  const presets = groupTags([...candidates, ...value]);
+  const others = value.filter((t) => !isPresetTag(t));
   const query = text.trim().toLowerCase();
   const shown = candidates
-    .filter((c) => !value.includes(c) && c.toLowerCase().includes(query))
+    .filter((c) => !isPresetTag(c) && !value.includes(c) && c.toLowerCase().includes(query))
     .slice(0, MAX_CANDIDATES);
   return (
     <div className="space-y-2.5">
+      <TagChips label="用途" tags={presets.purposes} selected={value} onToggle={toggle} />
+      <TagChips label="志望校レベル" tags={presets.levels} selected={value} onToggle={toggle} />
       <label className="block">
-        <span className="label">タグ（Enterか「、」で追加）</span>
+        <span className="label">
+          タグ（Enterか「、」で追加。「志望校：〇〇大」と入れると志望校レベルに加わります）
+        </span>
         <input
           className="field"
           value={text}
@@ -48,9 +58,9 @@ export function TagField({
           onBlur={() => add(text)}
         />
       </label>
-      {value.length > 0 && (
+      {others.length > 0 && (
         <ul aria-label="付けたタグ" className="flex flex-wrap gap-1.5">
-          {value.map((tag) => (
+          {others.map((tag) => (
             <li
               key={tag}
               className="flex items-center gap-1 rounded-full bg-accent py-1 pr-1.5 pl-3 text-sm text-white"
