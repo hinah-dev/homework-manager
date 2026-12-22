@@ -8,7 +8,6 @@ import { COURSES, courseBorder } from "./course";
 type Student = {
   id: string;
   display_name: string;
-  discord_name: string | null;
   course: string | null;
   memo: string;
   is_active: boolean;
@@ -21,21 +20,15 @@ export function StudentForm({ student }: { student?: Student }) {
   );
   return (
     <form action={action} className="max-w-xl space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label>
-          <span className="label">名前</span>
-          <input
-            className="field"
-            name="display_name"
-            defaultValue={student?.display_name}
-            required
-          />
-        </label>
-        <label>
-          <span className="label">Discord名</span>
-          <input className="field" name="discord_name" defaultValue={student?.discord_name ?? ""} />
-        </label>
-      </div>
+      <label className="block">
+        <span className="label">名前</span>
+        <input
+          className="field"
+          name="display_name"
+          defaultValue={student?.display_name}
+          required
+        />
+      </label>
       <fieldset>
         <legend className="label">コース</legend>
         <div className="flex flex-wrap gap-3">

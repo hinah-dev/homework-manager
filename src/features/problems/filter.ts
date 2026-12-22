@@ -15,6 +15,7 @@ export const EMPTY_FILTER: ProblemFilter = {
 };
 
 type Filterable = {
+  number: number;
   subject: string;
   unit: string;
   title: string;
@@ -27,7 +28,7 @@ type Filterable = {
 export function filterProblems<T extends Filterable>(problems: T[], filter: ProblemFilter): T[] {
   const words = filter.q.toLowerCase().split(/\s+/).filter(Boolean);
   return problems.filter((p) => {
-    const text = `${p.title}\n${p.body}`.toLowerCase();
+    const text = `No.${p.number}\n${p.title}\n${p.body}`.toLowerCase();
     return (
       words.every((w) => text.includes(w)) &&
       (!filter.subject || p.subject === filter.subject) &&
@@ -51,17 +52,21 @@ export function rankTags(problems: { tags: string[] }[]): string[] {
 
 /** 初めから選べるタグ */
 export const PURPOSE_TAGS = ["編入", "定期試験"];
-export const LEVEL_PREFIX = "志望校：";
-const LEVEL_TAGS = ["基礎", "標準", "難関", "最難関"].map((level) => LEVEL_PREFIX + level);
+/** 志望校もタグとして保存する。例: 「志望校：東京大学」 */
+export const SCHOOL_PREFIX = "志望校：";
 
+export const schoolName = (tag: string) =>
+  tag.startsWith(SCHOOL_PREFIX) ? tag.slice(SCHOOL_PREFIX.length) : tag;
+
+/** 教師が付けるタグ */
 export const isPresetTag = (tag: string) =>
-  PURPOSE_TAGS.includes(tag) || tag.startsWith(LEVEL_PREFIX);
+  PURPOSE_TAGS.includes(tag) || tag.startsWith(SCHOOL_PREFIX);
 
-/** 用途、志望校レベル、そのほかに分ける。「志望校：〇〇大」のように足したものもレベルに入る */
+/** 用途、志望校、そのほかに分ける */
 export function groupTags(tags: string[]) {
   return {
     purposes: PURPOSE_TAGS,
-    levels: unique([...LEVEL_TAGS, ...tags.filter((t) => t.startsWith(LEVEL_PREFIX))]),
+    schools: tags.filter((t) => t.startsWith(SCHOOL_PREFIX)),
     others: tags.filter((t) => !isPresetTag(t)),
   };
 }

@@ -56,7 +56,7 @@ function Editor({
     setMessage(null);
   };
 
-  /** 用途と志望校レベルは教師が付けるので、取り込んでも残す */
+  /** 用途と志望校は教師が付けるので、取り込んでも残す */
   const withPresetTags = (parsed: Partial<ProblemInput>) => ({
     ...parsed,
     ...(parsed.tags && {

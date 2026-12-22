@@ -44,9 +44,22 @@ export async function setTrashed(id: string, trashed: boolean): Promise<boolean>
   const { error } = await supabase
     .from("problems")
     .update({ archived_at: trashed ? new Date().toISOString() : null })
-    .eq("id", id);
+    .eq("id", id)
+    .is("purged_at", null);
   if (error) {
     console.error("setTrashed", error);
+    return false;
+  }
+  revalidatePath("/", "layout");
+  return true;
+}
+
+/** ゴミ箱の問題を完全に消す。出題の記録がある問題は、記録に要る題名と番号だけを残す */
+export async function purgeProblems(ids: string[]): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("purge_problems", { p_ids: ids });
+  if (error) {
+    console.error("purgeProblems", error);
     return false;
   }
   revalidatePath("/", "layout");

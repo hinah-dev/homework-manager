@@ -6,9 +6,11 @@ import {
   rankTags,
   type ProblemFilter,
 } from "@/features/problems/filter";
+import { sortProblems, type SortKey } from "@/features/problems/sort";
 
 const problems = [
   {
+    number: 1,
     subject: "数学",
     unit: "微分",
     title: "極値",
@@ -17,6 +19,7 @@ const problems = [
     tags: ["増減表", "頻出"],
   },
   {
+    number: 2,
     subject: "物理",
     unit: "力学",
     title: "落下",
@@ -43,9 +46,29 @@ test("よく使うタグから並べる", () => {
   expect(rankTags(problems)).toEqual(["頻出", "増減表"]);
 });
 
-test("志望校を足すと、志望校レベルの候補に加わる", () => {
-  const { purposes, levels, others } = groupTags(["頻出", "編入", "志望校：〇〇大"]);
+test("志望校と用途を、そのほかのタグと分ける", () => {
+  const { purposes, schools, others } = groupTags(["頻出", "編入", "志望校：東京大学"]);
   expect(purposes).toEqual(["編入", "定期試験"]);
-  expect(levels.at(-1)).toBe("志望校：〇〇大");
+  expect(schools).toEqual(["志望校：東京大学"]);
   expect(others).toEqual(["頻出"]);
+});
+
+test("昇順と降順に並べ、難易度のない問題は最後に置く", () => {
+  const row = (number: number, day: number, difficulty: number | null) => ({
+    number,
+    createdAt: `2026-12-${day}T00:00:00Z`,
+    updatedAt: "2026-12-22T00:00:00Z",
+    title: `問${number}`,
+    subject: "数学",
+    unit: "微分",
+    difficulty,
+  });
+  const rows = [row(2, 20, null), row(10, 21, 1), row(1, 22, 3)];
+  const order = (key: SortKey, descending: boolean) =>
+    sortProblems(rows, { key, descending }).map((p) => p.number);
+  expect(order("number", false)).toEqual([1, 2, 10]);
+  expect(order("title", true)).toEqual([10, 2, 1]);
+  expect(order("createdAt", true)).toEqual([1, 10, 2]);
+  expect(order("difficulty", false)).toEqual([10, 1, 2]);
+  expect(order("difficulty", true)).toEqual([1, 10, 2]);
 });

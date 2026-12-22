@@ -1,19 +1,17 @@
-export const SITE_NAME = "テクノゼミ";
+export const SITE_NAME = "Homework Manager";
 
-/** 根号とチェックを重ねた印。src/app/icon.svg と同じ形 */
-export function Logo({ className = "size-8" }: { className?: string }) {
+/** 宿題のプリントと、済みのチェック。src/app/icon.svg と同じ絵 */
+export function Logo({ className = "size-7" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 64 64" aria-hidden>
-      <rect width="64" height="64" rx="14" fill="#fff" />
-      <path
-        d="M11 36l7-4 9 17 12-33h15"
-        fill="none"
-        stroke="#03787c"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M40 30l12 16M52 30L40 46" stroke="#d97706" strokeWidth="5" strokeLinecap="round" />
+    <svg className={className} viewBox="0 0 64 64" fill="none" aria-hidden>
+      <rect width="64" height="64" rx="14" fill="#03787c" />
+      <path d="M16 10h23l10 10v34H16z" fill="#fff" />
+      <path d="M39 10v10h10z" fill="#a9d3d4" />
+      <path d="M23 27h18M23 35h9" stroke="#03787c" strokeWidth="4" strokeLinecap="round" />
+      <g strokeLinecap="round" strokeLinejoin="round">
+        <path d="M28 45l7 7 17-19" stroke="#fff" strokeWidth="13" />
+        <path d="M28 45l7 7 17-19" stroke="#f08a00" strokeWidth="7" />
+      </g>
     </svg>
   );
 }

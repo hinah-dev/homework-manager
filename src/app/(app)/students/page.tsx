@@ -12,9 +12,7 @@ export default async function StudentsPage() {
   const students = await fetchAll((from, to) =>
     supabase
       .from("students")
-      .select(
-        "id, display_name, discord_name, course, is_active, assignment_students (assignments (created_at))",
-      )
+      .select("id, display_name, course, is_active, assignment_students (assignments (created_at))")
       .order("is_active", { ascending: false })
       .order("display_name")
       .order("id")
@@ -39,7 +37,6 @@ export default async function StudentsPage() {
                 <tr>
                   <th>名前</th>
                   <th>コース</th>
-                  <th>Discord名</th>
                   <th>宿題の数</th>
                   <th>最後に出した日</th>
                 </tr>
@@ -59,7 +56,6 @@ export default async function StudentsPage() {
                       <td>
                         <CourseBadge course={s.course} />
                       </td>
-                      <td>{s.discord_name}</td>
                       <td>{dates.length}</td>
                       <td className="whitespace-nowrap">{last && formatDate(last)}</td>
                     </tr>

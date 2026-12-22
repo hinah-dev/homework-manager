@@ -4,7 +4,7 @@
  * 解答は長くなりやすいので、どれも続けて印刷する。
  */
 export function keepTogether(pageHeight: number) {
-  for (const section of document.querySelectorAll<HTMLElement>("section.body")) {
+  for (const section of document.querySelectorAll<HTMLElement>("section.problem")) {
     if (section.previousElementSibling?.tagName !== "SECTION") continue;
     if (section.offsetHeight < pageHeight) section.classList.add("keep-together");
   }

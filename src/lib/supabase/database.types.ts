@@ -147,6 +147,8 @@ export type Database = {
           created_at: string;
           difficulty: number | null;
           id: string;
+          number: number;
+          purged_at: string | null;
           tags: string[];
           title: string;
           unit_id: string;
@@ -159,6 +161,8 @@ export type Database = {
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          number?: never;
+          purged_at?: string | null;
           tags?: string[];
           title: string;
           unit_id: string;
@@ -170,6 +174,8 @@ export type Database = {
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          number?: never;
+          purged_at?: string | null;
           tags?: string[];
           title?: string;
           unit_id?: string;
@@ -264,13 +270,25 @@ export type Database = {
       };
       teachers: {
         Row: {
+          contact_note: string | null;
+          full_name: string;
+          problem_notes: string | null;
+          solution_notes: string | null;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
+          contact_note?: string | null;
+          full_name?: string;
+          problem_notes?: string | null;
+          solution_notes?: string | null;
           user_id: string;
         };
         Update: {
+          contact_note?: string | null;
+          full_name?: string;
+          problem_notes?: string | null;
+          solution_notes?: string | null;
           user_id?: string;
         };
         Relationships: [];
@@ -346,6 +364,7 @@ export type Database = {
         Returns: undefined;
       };
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
+      purge_problems: { Args: { p_ids: string[] }; Returns: undefined };
       save_problem: {
         Args: {
           p_body: string;

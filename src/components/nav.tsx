@@ -30,7 +30,7 @@ export function Nav() {
         href="/settings"
         className="nav-tab ml-auto pl-3"
         aria-label="設定"
-        title="設定（アカウント）"
+        title="設定（アカウント、PDFの表紙）"
         aria-current={path.startsWith("/settings") ? "page" : undefined}
       >
         <Icon name="settings" />

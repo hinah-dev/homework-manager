@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto flex max-w-6xl flex-wrap items-stretch gap-x-6 px-4">
           <Link
             href="/problems"
-            className="my-1.5 hidden items-center gap-2 border-r border-white/40 pr-6 text-lg font-bold sm:flex"
+            className="my-1.5 hidden items-center gap-2 rounded bg-white px-3 font-bold whitespace-nowrap text-accent-dark sm:flex"
           >
             <Logo />
             {SITE_NAME}

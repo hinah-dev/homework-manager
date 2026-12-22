@@ -1,3 +1,5 @@
+import { schoolName } from "./filter";
+
 /** 押して選ぶタグの1行 */
 export function TagChips({
   label,
@@ -13,7 +15,7 @@ export function TagChips({
   if (tags.length === 0) return null;
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
-      <span className="w-24 text-sm font-bold">{label}</span>
+      <span className="w-14 text-sm font-bold">{label}</span>
       {tags.map((tag) => (
         <button
           key={tag}
@@ -22,7 +24,7 @@ export function TagChips({
           aria-pressed={selected.includes(tag)}
           onClick={() => onToggle(tag)}
         >
-          {tag.replace(/^志望校：/, "")}
+          {schoolName(tag)}
         </button>
       ))}
     </div>

@@ -55,7 +55,8 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   ).toBe(1);
   await page.getByLabel("タグ（").fill(`タグ${tag}`);
   await page.getByLabel("タグ（").press("Enter");
-  await page.getByRole("button", { name: "難関", exact: true }).click();
+  await page.getByLabel("志望校（").fill(`大学${tag}`);
+  await page.getByLabel("志望校（").press("Enter");
   // 保存しないで移動しても、戻れば続きから書ける
   await page.getByRole("link", { name: "問題", exact: true }).click();
   await page
@@ -74,6 +75,9 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByText("編集途中です")).toHaveCount(0);
   // 使ったタグは、次の問題で候補に出る
   await page.getByRole("link", { name: "新しい問題" }).click();
+  await expect(
+    page.getByRole("group", { name: "志望校の候補" }).getByRole("button", { name: `大学${tag}` }),
+  ).toBeVisible();
   await page.getByLabel("タグ（").fill(tag);
   await page.getByRole("group", { name: "タグの候補" }).getByRole("button").click();
   await page.getByRole("button", { name: `タグ「タグ${tag}」を外す` }).click();
@@ -269,4 +273,32 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(row("元")).toHaveCount(0);
   await page.getByRole("button", { name: "問題の一覧へ戻る" }).click();
   await expect(row("元")).toHaveCount(1);
+
+  // 完全な削除。ほかのテストの問題を消さないよう、1問だけ選ぶ
+  await row("元").getByRole("button", { name: "削除" }).click();
+  await page.getByRole("button", { name: /ゴミ箱を見る/ }).click();
+  await row("元").getByRole("button", { name: "完全に削除" }).click();
+  await expect(row("元")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: /ゴミ箱を見る/ }).click();
+  await expect(row("元")).toHaveCount(0);
+});
+
+test("設定した本名と注意事項を、読み込み直しても使う", async ({ page }) => {
+  await login(page, true);
+  await page.goto("/assignments/new");
+  await expect(page.getByText("本名を登録すると")).toBeVisible();
+  await page.getByRole("link", { name: "設定", exact: true }).first().click();
+  await page.getByLabel("管理者の本名").fill("教師 花子");
+  await expect(page.getByText("著作権は、教師 花子に属します")).toBeVisible();
+  await page.getByLabel("宿題の注意事項").fill("一行目\n二行目");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page.getByText("保存しました。")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("管理者の本名")).toHaveValue("教師 花子");
+  await expect(page.getByLabel("宿題の注意事項")).toHaveValue("一行目\n二行目");
+  await expect(page.getByLabel("連絡のお願い")).toHaveValue(/連絡してください/);
+  await page.goto("/assignments/new");
+  await expect(page.getByRole("heading", { name: "宿題を作る" })).toBeVisible();
+  await expect(page.getByText("本名を登録すると")).toHaveCount(0);
 });

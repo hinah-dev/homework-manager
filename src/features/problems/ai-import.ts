@@ -61,7 +61,7 @@ export const THEORY_FIRST = `【解答】は、問題の解き方だけでなく
 - 図で見る: 理論の意味が分かる図をSVGで1つ描き、図のどこを見ればよいかを書く。
 - 問題の解説: 上の理論のどこを使うかを示しながら解く。`;
 
-/** 登録済みの科目、単元、タグ。教師が選ぶ用途と志望校レベルは、AI に付けさせない */
+/** 登録済みの科目、単元、タグ。教師が選ぶ用途と志望校は、AI に付けさせない */
 function knownSection({ units, tags }: Known): string {
   const own = tags.filter((t) => !isPresetTag(t));
   const subjects = unique(units.map((u) => u.subject)).map(

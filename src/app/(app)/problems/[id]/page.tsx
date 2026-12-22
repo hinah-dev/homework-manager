@@ -42,27 +42,37 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
       <div className="space-y-5">
         <BackLink href="/problems">問題の一覧</BackLink>
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h1 className="title">問題の編集</h1>
+          <h1 className="title">
+            <span className="mr-3 text-lg font-normal text-neutral-600">No.{p.number}</span>
+            {p.purged_at ? p.title : "問題の編集"}
+          </h1>
           <p className="hint">
             作成 {formatDateTime(p.created_at)}　更新 {formatDateTime(p.updated_at)}
           </p>
         </div>
-        <ProblemEditor
-          key={id}
-          id={id}
-          trashed={p.archived_at !== null}
-          units={units}
-          tags={tags}
-          initial={{
-            subject: p.units.subjects.name,
-            unit: p.units.name,
-            title: p.title,
-            body: p.body_md,
-            solution: p.solutions?.body_md ?? "",
-            difficulty: p.difficulty,
-            tags: p.tags,
-          }}
-        />
+        {p.purged_at ? (
+          <p className="notice">
+            この問題は {formatDateTime(p.purged_at)}{" "}
+            に完全に削除しました。出したPDFは、下の宿題から開けます。
+          </p>
+        ) : (
+          <ProblemEditor
+            key={id}
+            id={id}
+            trashed={p.archived_at !== null}
+            units={units}
+            tags={tags}
+            initial={{
+              subject: p.units.subjects.name,
+              unit: p.units.name,
+              title: p.title,
+              body: p.body_md,
+              solution: p.solutions?.body_md ?? "",
+              difficulty: p.difficulty,
+              tags: p.tags,
+            }}
+          />
+        )}
       </div>
       <section className="card space-y-3">
         <h2 className="card-title">この問題を出した記録</h2>

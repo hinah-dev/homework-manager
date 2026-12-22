@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { Content } from "@/components/content/content";
 import { EMPTY_FILTER, filterProblems } from "@/features/problems/filter";
 import { Icon } from "@/components/icon";
+import { sortProblems, type Sort } from "@/features/problems/sort";
+import { SortFields } from "@/features/problems/sort-fields";
 import { FilterFields } from "@/features/problems/filter-fields";
 import { ProblemBadges } from "@/features/problems/problem-badges";
 import type { ProblemRow } from "@/features/problems/queries";
@@ -20,6 +22,8 @@ type Props = {
   draftKey: string;
   students: { id: string; name: string; course: string | null }[];
   problems: ProblemRow[];
+  /** 表紙に載せる本名を登録してあるか */
+  named: boolean;
   issued: { studentId: string; problemId: string; lastIssuedAt: string }[];
   initial: { title: string | null; studentIds: string[]; problemIds: string[] };
 };
@@ -34,7 +38,7 @@ export function Composer(props: Props) {
   return useHydrated() ? <Form {...props} /> : <Loading />;
 }
 
-function Form({ draftKey, students, problems, issued, initial }: Props) {
+function Form({ draftKey, students, problems, named, issued, initial }: Props) {
   const router = useRouter();
   const draft = useDraft(`assignment:${draftKey}`, { ...initial, dueOn: "", onePerPage: false });
   const { dueOn, onePerPage } = draft.value;
@@ -44,6 +48,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
   // 名前を付けていなければ、作る日の日付を使う
   const title = draft.value.title ?? defaultTitle();
   const [filter, setFilter] = useState(EMPTY_FILTER);
+  const [sort, setSort] = useState<Sort>({ key: "updatedAt", descending: true });
   const [hideIssued, setHideIssued] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState("");
@@ -59,7 +64,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
         name: students.find((s) => s.id === i.studentId)?.name,
         date: formatDate(i.lastIssuedAt),
       }));
-  const rows = filterProblems(problems, filter).filter(
+  const rows = sortProblems(filterProblems(problems, filter), sort).filter(
     (p) => !hideIssued || issuedTo(p.id).length === 0,
   );
 
@@ -155,6 +160,7 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
             問題を選ぶ
           </h2>
           <FilterFields problems={problems} value={filter} onChange={setFilter} />
+          <SortFields value={sort} onChange={setSort} />
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"
@@ -176,7 +182,12 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
                     onChange={() => setProblemIds(toggle(problemIds, p.id))}
                   />
                   <span className="min-w-0 space-y-2">
-                    <span className="block font-bold">{p.title}</span>
+                    <span className="block font-bold">
+                      <span className="mr-2 text-sm font-normal text-neutral-600">
+                        No.{p.number}
+                      </span>
+                      {p.title}
+                    </span>
                     <ProblemBadges problem={p} />
                     {issuedTo(p.id).map((i) => (
                       <span key={i.name} className="block text-sm">
@@ -288,6 +299,16 @@ function Form({ draftKey, students, problems, issued, initial }: Props) {
             >
               選んだ内容を破棄する
             </button>
+          </p>
+        )}
+        {!named && (
+          <p className="notice text-sm">
+            <span>
+              <Link className="link" href="/settings">
+                設定
+              </Link>
+              で本名を登録すると、表紙に著作権の注意が載ります。
+            </span>
           </p>
         )}
         {error && (

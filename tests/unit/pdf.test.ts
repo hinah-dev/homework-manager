@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { buildPdfHtml, ContentError, type PdfInput } from "@/lib/pdf/document";
+import { buildPdfHtml, ContentError, type PdfInput, type PdfKind } from "@/lib/pdf/document";
+import { DEFAULT_COVER } from "@/lib/pdf/cover";
 import { pdfFileName } from "@/lib/pdf/file-name";
 import { generatePdfs } from "@/lib/pdf/generate";
 
@@ -9,9 +10,11 @@ const input: PdfInput = {
   studentName: "山田 <太郎>",
   dueOn: "2027-01-08",
   onePerPage: false,
+  issuedOn: "2026-12-31T15:00:00Z",
+  cover: { ...DEFAULT_COVER, fullName: "教師 <花子>" },
   problems: [
-    { title: "A", body: "$x^2$ を微分せよ。", solution: "$2x$" },
-    { title: "B", body: `![図](img:${image})`, solution: "" },
+    { title: "A", category: "数学（微分）", body: "$x^2$ を微分せよ。", solution: "$2x$" },
+    { title: "B", category: "数学（微分）", body: `![図](img:${image})`, solution: "" },
   ],
 };
 
@@ -42,8 +45,27 @@ describe("PDF", () => {
     expect(header("both")).toEqual([problems, solutions]);
   });
 
+  test("表紙に、問題一覧、注意事項、連絡のお願い、著作権を載せる", () => {
+    const cover = (kind: PdfKind, value = input) =>
+      buildPdfHtml(kind, value).match(/<div class="cover">[^]*?<\/div>/)![0];
+    const problems = cover("problems");
+    expect(problems).toContain("第2問</span><span>数学（微分）");
+    expect(problems).toContain(DEFAULT_COVER.contactNote);
+    expect(problems).toContain("著作権は、教師 &lt;花子&gt;に属します");
+    expect(problems).toContain("© 2027 教師 &lt;花子&gt;");
+    // 解答を渡した後なので、連絡のお願いは要らない
+    expect(cover("solutions")).not.toContain(DEFAULT_COVER.contactNote);
+    expect(cover("solutions")).toContain("自分で解き終えてから");
+    expect(buildPdfHtml("both", input).match(/class="cover"/g)).toHaveLength(1);
+    const unnamed = { ...input, cover: { ...DEFAULT_COVER, fullName: "" } };
+    expect(cover("problems", unnamed)).not.toMatch(/著作権|©/);
+  });
+
   test("数式に誤りがあれば、どの問題かを知らせる", () => {
-    const broken = { ...input, problems: [{ title: "C", body: "$\\frac{1}$", solution: "" }] };
+    const broken = {
+      ...input,
+      problems: [{ title: "C", category: "数学（微分）", body: "$\\frac{1}$", solution: "" }],
+    };
     expect(() => buildPdfHtml("problems", broken)).toThrow(ContentError);
     expect(() => buildPdfHtml("problems", broken)).toThrow("「C」の問題文");
   });
@@ -64,7 +86,10 @@ describe("PDF", () => {
 
   const cells = (columns: number) =>
     `\\begin{pmatrix}${Array(columns).fill("x_{1}+y_{1}").join("&")}\\end{pmatrix}`;
-  const withBody = (body: string) => ({ ...input, problems: [{ title: "D", body, solution: "" }] });
+  const withBody = (body: string) => ({
+    ...input,
+    problems: [{ title: "D", category: "数学（微分）", body, solution: "" }],
+  });
 
   test("用紙より長い数式は、幅に収める", async () => {
     const long = Array(20).fill("a_1x\\sin x").join("+");
@@ -86,16 +111,16 @@ describe("PDF", () => {
       .match(/\/Type\s*\/Page\b/g)!.length;
 
   test("1ページを超える解答や問題文も、見出しのすぐ下から始める", async () => {
-    // 45行は1ページと少し。見出しの後で改ページすると3ページになる
+    // 表紙のほかに2ページ。見出しの後で改ページすると、もう1ページ増える
     const long = Array(45).fill("行").join("\n\n");
-    const problems = [{ title: "D", body: long, solution: long }];
+    const problems = [{ title: "D", category: "数学（微分）", body: long, solution: long }];
     const pdfs = await generatePdfs(
       { ...input, problems },
       ["problems", "solutions"],
       async () => null,
     );
-    expect(countPages(pdfs.problems)).toBe(2);
-    expect(countPages(pdfs.solutions)).toBe(2);
+    expect(countPages(pdfs.problems)).toBe(3);
+    expect(countPages(pdfs.solutions)).toBe(3);
   });
 
   test("ファイル名は、日本時間の出題日と、使える文字だけにする", () => {

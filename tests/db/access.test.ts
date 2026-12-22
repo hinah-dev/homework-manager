@@ -179,3 +179,55 @@ test("生徒のコースは、編入か定期試験だけを受け付ける", as
   expect((await set("transfer")).error).toBeNull();
   expect((await set("other")).error?.code).toBe("23514");
 });
+
+test("教師は自分の表紙の設定だけを変えられる", async () => {
+  const { data: me } = await teacher.auth.getUser();
+  const id = me.user!.id;
+  await teacher.from("teachers").update({ full_name: "本名" }).eq("user_id", id).throwOnError();
+  const { data } = await teacher.from("teachers").select("full_name").single();
+  expect(data?.full_name).toBe("本名");
+  const { data: other } = await outsider.auth.getUser();
+  const moved = await teacher
+    .from("teachers")
+    .update({ user_id: other.user!.id })
+    .eq("user_id", id);
+  expect(moved.error?.code).toBe("42501");
+  const { data: changed } = await outsider
+    .from("teachers")
+    .update({ full_name: "x" })
+    .eq("user_id", id)
+    .select();
+  expect(changed).toEqual([]);
+});
+
+test("完全に消せるのはゴミ箱の問題だけで、出題の記録は残る", async () => {
+  const [unused, active] = [await saveProblem("未出題"), await saveProblem("使用中")];
+  const issued = problems[0];
+  await teacher
+    .from("problems")
+    .update({ archived_at: new Date().toISOString() })
+    .in("id", [unused, issued])
+    .throwOnError();
+  const ids = [unused, active, issued];
+  await outsider.rpc("purge_problems", { p_ids: ids });
+  const read = async () => {
+    const { data } = await admin
+      .from("problems")
+      .select("id, title, body_md, purged_at, solutions (body_md)")
+      .in("id", ids);
+    return new Map(data!.map((p) => [p.id, p]));
+  };
+  expect((await read()).get(issued)?.body_md).toBe("本文");
+
+  await teacher.rpc("purge_problems", { p_ids: ids }).throwOnError();
+  const after = await read();
+  expect(after.has(unused)).toBe(false);
+  expect(after.get(active)?.body_md).toBe("本文");
+  expect(after.get(issued)).toMatchObject({ body_md: "", solutions: { body_md: "" } });
+  expect(after.get(issued)?.title).toMatch(/^P1/);
+  const { data: history } = await teacher
+    .from("assignment_problems")
+    .select("problem_id")
+    .eq("assignment_id", assignment);
+  expect(history).toHaveLength(2);
+});

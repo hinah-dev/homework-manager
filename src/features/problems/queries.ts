@@ -4,6 +4,7 @@ import { rankTags } from "./filter";
 
 export type ProblemRow = {
   id: string;
+  number: number;
   subject: string;
   unit: string;
   title: string;
@@ -11,38 +12,35 @@ export type ProblemRow = {
   difficulty: number | null;
   tags: string[];
   trashed: boolean;
+  createdAt: string;
   updatedAt: string;
 };
 
-/** 科目、単元、題名の順に並べた全問題 */
+/** 番号順の全問題。ゴミ箱の問題を含み、完全に消した問題は除く */
 export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
   const rows = await fetchAll((from, to) =>
     supabase
       .from("problems")
       .select(
-        "id, title, body_md, difficulty, tags, archived_at, updated_at, units (name, subjects (name))",
+        "id, number, title, body_md, difficulty, tags, archived_at, created_at, updated_at, units (name, subjects (name))",
       )
-      .order("id")
+      .is("purged_at", null)
+      .order("number")
       .range(from, to),
   );
-  return rows
-    .map((r) => ({
-      id: r.id,
-      subject: r.units.subjects.name,
-      unit: r.units.name,
-      title: r.title,
-      body: r.body_md,
-      difficulty: r.difficulty,
-      tags: r.tags,
-      trashed: r.archived_at !== null,
-      updatedAt: r.updated_at,
-    }))
-    .sort(
-      (a, b) =>
-        a.subject.localeCompare(b.subject, "ja") ||
-        a.unit.localeCompare(b.unit, "ja") ||
-        a.title.localeCompare(b.title, "ja", { numeric: true }),
-    );
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    subject: r.units.subjects.name,
+    unit: r.units.name,
+    title: r.title,
+    body: r.body_md,
+    difficulty: r.difficulty,
+    tags: r.tags,
+    trashed: r.archived_at !== null,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
 }
 
 /** 入力候補に出す、科目ごとの単元 */

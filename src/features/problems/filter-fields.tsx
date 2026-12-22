@@ -28,7 +28,7 @@ export function FilterFields({
           className="field col-span-2 sm:col-span-1"
           type="search"
           aria-label="キーワード"
-          placeholder="題名と問題文から探す"
+          placeholder="番号（No.1）、題名、問題文から探す"
           value={value.q}
           onChange={(e) => onChange({ ...value, q: e.target.value })}
         />
@@ -71,7 +71,7 @@ export function FilterFields({
         </select>
       </div>
       <TagChips label="用途" tags={groups.purposes} selected={value.tags} onToggle={toggle} />
-      <TagChips label="志望校レベル" tags={groups.levels} selected={value.tags} onToggle={toggle} />
+      <TagChips label="志望校" tags={groups.schools} selected={value.tags} onToggle={toggle} />
       <TagChips label="タグ" tags={groups.others} selected={value.tags} onToggle={toggle} />
     </div>
   );

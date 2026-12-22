@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getCover } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
 import { generatePdfs } from "@/lib/pdf/generate";
 import { createClient } from "@/lib/supabase/server";
@@ -21,13 +22,16 @@ export async function createAssignment(
     return { error: "宿題名を入力し、生徒と問題を1つ以上選んでください。" };
   }
   const supabase = await createClient();
-  const [{ data: problems, error }, { data: student, error: studentError }] = await Promise.all([
-    supabase
-      .from("problems")
-      .select("id, title, body_md, solutions (body_md)")
-      .in("id", input.problemIds),
-    supabase.from("students").select("display_name").eq("id", input.studentId).maybeSingle(),
-  ]);
+  const [{ data: problems, error }, { data: student, error: studentError }, cover] =
+    await Promise.all([
+      supabase
+        .from("problems")
+        .select("id, title, body_md, solutions (body_md), units (name, subjects (name))")
+        .in("id", input.problemIds)
+        .is("archived_at", null),
+      supabase.from("students").select("display_name").eq("id", input.studentId).maybeSingle(),
+      getCover(supabase),
+    ]);
   if (error || studentError) {
     console.error("createAssignment: load", error ?? studentError);
     return { error: "問題か生徒を読み込めませんでした。" };
@@ -47,9 +51,12 @@ export async function createAssignment(
         title: input.title.trim(),
         studentName: student.display_name,
         dueOn: input.dueOn,
+        cover,
+        issuedOn: new Date().toISOString(),
         onePerPage: input.onePerPage,
         problems: ordered.map((p) => ({
           title: p.title,
+          category: `${p.units.subjects.name}（${p.units.name}）`,
           body: p.body_md,
           solution: p.solutions?.body_md ?? "",
         })),

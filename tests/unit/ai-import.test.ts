@@ -47,7 +47,7 @@ test("プロンプトに、登録済みの科目、単元、タグを入れる",
   ];
   const prompt = buildPrompt({
     units,
-    tags: ["増減表", "編入", "志望校：難関"],
+    tags: ["増減表", "編入", "志望校：東京大学"],
     extra: "理論から説明する",
   });
   expect(prompt).toContain("- 数学: 微分、積分");

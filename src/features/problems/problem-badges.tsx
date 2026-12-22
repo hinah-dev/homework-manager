@@ -1,3 +1,4 @@
+import { schoolName } from "./filter";
 import type { ProblemRow } from "./queries";
 
 /** 科目、単元、難易度、タグ */
@@ -10,7 +11,7 @@ export function ProblemBadges({ problem: p }: { problem: ProblemRow }) {
       {p.difficulty && <span className="badge">難易度{p.difficulty}</span>}
       {p.tags.map((tag) => (
         <span key={tag} className="badge badge-tag">
-          {tag}
+          {schoolName(tag)}
         </span>
       ))}
     </span>

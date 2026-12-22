@@ -15,7 +15,6 @@ export async function saveStudent(
   const course = String(form.get("course") ?? "");
   const values = {
     display_name: name,
-    discord_name: String(form.get("discord_name") ?? "").trim() || null,
     course: isCourse(course) ? course : null,
     memo: String(form.get("memo") ?? ""),
     is_active: id === null || form.get("is_active") === "on",

@@ -10,20 +10,24 @@ import { EMPTY_FILTER, filterProblems } from "./filter";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
 import { ProblemBadges } from "./problem-badges";
+import { PurgeButton } from "./purge-button";
 import type { ProblemRow } from "./queries";
+import { sortProblems, type Sort } from "./sort";
+import { SortFields } from "./sort-fields";
 import { TrashButton } from "./trash-button";
 
 const DISCARD_WARNING = "まだ保存していない内容が消えます。元には戻せません。破棄しますか？";
 
 export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   const [filter, setFilter] = useState(EMPTY_FILTER);
+  const [sort, setSort] = useState<Sort>({ key: "updatedAt", descending: true });
   const [showTrash, setShowTrash] = useState(false);
   const [, refresh] = useState(0);
   const drafts = useHydrated() ? draftKeys() : [];
   const newDrafts = drafts.flatMap((key) => newDraftName(key) ?? []);
-  const trashCount = problems.filter((p) => p.trashed).length;
+  const trash = problems.filter((p) => p.trashed);
   const visible = problems.filter((p) => p.trashed === showTrash);
-  const rows = filterProblems(visible, filter);
+  const rows = sortProblems(filterProblems(visible, filter), sort);
 
   function discard(key: string) {
     if (!confirm(DISCARD_WARNING)) return;
@@ -36,11 +40,15 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
       <div className="card">
         <FilterFields problems={visible} value={filter} onChange={setFilter} />
       </div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center gap-3">
         <span className="font-bold">
           {showTrash ? "ゴミ箱　" : ""}
           {rows.length}問
         </span>
+        <span className="mr-auto">
+          <SortFields value={sort} onChange={setSort} />
+        </span>
+        {showTrash && <PurgeButton ids={trash.map((p) => p.id)} />}
         <button
           type="button"
           className="btn btn-small"
@@ -50,7 +58,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
           }}
         >
           <Icon name={showTrash ? "back" : "trash"} />
-          {showTrash ? "問題の一覧へ戻る" : `ゴミ箱を見る（${trashCount}）`}
+          {showTrash ? "問題の一覧へ戻る" : `ゴミ箱を見る（${trash.length}）`}
         </button>
       </div>
       {rows.length === 0 && (showTrash || newDrafts.length === 0) && (
@@ -94,11 +102,18 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
           return (
             <li key={p.id} className={`card row-card ${editing ? "card-draft" : ""}`}>
               <Link className="row-link" href={`/problems/${p.id}`}>
-                <span className="block text-lg font-bold">{p.title}</span>
+                <span className="block text-lg font-bold">
+                  <span className="mr-2 text-base font-normal text-neutral-600">No.{p.number}</span>
+                  {p.title}
+                </span>
                 <ProblemBadges problem={p} />
               </Link>
               {editing && <span className="badge badge-draft">編集途中です（未保存）</span>}
-              <span className="hint">更新 {formatDateTime(p.updatedAt)}</span>
+              <span className="hint">
+                作成 {formatDateTime(p.createdAt)}
+                <br />
+                更新 {formatDateTime(p.updatedAt)}
+              </span>
               <span className="row-actions">
                 {editing ? (
                   <button
@@ -109,7 +124,10 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
                     変更を破棄
                   </button>
                 ) : (
-                  <TrashButton small id={p.id} title={p.title} trashed={p.trashed} />
+                  <>
+                    <TrashButton small id={p.id} title={p.title} trashed={p.trashed} />
+                    {p.trashed && <PurgeButton ids={[p.id]} title={p.title} />}
+                  </>
                 )}
                 <span className={`font-bold ${editing ? "text-amber-900" : "text-accent"}`}>
                   {editing ? "続きを編集" : p.trashed ? "見る" : "編集"}
