@@ -28,7 +28,7 @@ export function FilterFields({
           className="field col-span-2 sm:col-span-1"
           type="search"
           aria-label="キーワード"
-          placeholder="番号（No.1）、題名、問題文から探す"
+          placeholder="番号（No.1）、題名、参考元、問題文から探す"
           value={value.q}
           onChange={(e) => onChange({ ...value, q: e.target.value })}
         />

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { sourceLabel } from "@/features/problems/source";
 import { getCover } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
 import { generatePdfs } from "@/lib/pdf/generate";
@@ -26,7 +27,7 @@ export async function createAssignment(
     await Promise.all([
       supabase
         .from("problems")
-        .select("id, title, body_md, solutions (body_md), units (name, subjects (name))")
+        .select("id, title, body_md, source_school, source_year, adapted, solutions (body_md)")
         .in("id", input.problemIds)
         .is("archived_at", null),
       supabase.from("students").select("display_name").eq("id", input.studentId).maybeSingle(),
@@ -56,7 +57,11 @@ export async function createAssignment(
         onePerPage: input.onePerPage,
         problems: ordered.map((p) => ({
           title: p.title,
-          category: `${p.units.subjects.name}（${p.units.name}）`,
+          source: sourceLabel({
+            sourceSchool: p.source_school,
+            sourceYear: p.source_year,
+            adapted: p.adapted,
+          }),
           body: p.body_md,
           solution: p.solutions?.body_md ?? "",
         })),

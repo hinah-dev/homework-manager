@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { ProblemEditor } from "@/features/problems/problem-editor";
-import { listTags, listUnits } from "@/features/problems/queries";
+import { listCandidates, listUnits } from "@/features/problems/queries";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -14,7 +14,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [problem, history, units, tags] = await Promise.all([
+  const [problem, history, units, candidates] = await Promise.all([
     supabase
       .from("problems")
       .select("*, units (name, subjects (name)), solutions (body_md)")
@@ -27,7 +27,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
       )
       .eq("problem_id", id),
     listUnits(supabase),
-    listTags(supabase),
+    listCandidates(supabase),
   ]);
   if (problem.error) throw problem.error;
   if (history.error) throw history.error;
@@ -61,7 +61,8 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
             id={id}
             trashed={p.archived_at !== null}
             units={units}
-            tags={tags}
+            tags={candidates.problemTags}
+            sourceSchools={candidates.sourceSchools}
             initial={{
               subject: p.units.subjects.name,
               unit: p.units.name,
@@ -70,6 +71,9 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
               solution: p.solutions?.body_md ?? "",
               difficulty: p.difficulty,
               tags: p.tags,
+              sourceSchool: p.source_school,
+              sourceYear: p.source_year,
+              adapted: p.adapted,
             }}
           />
         )}

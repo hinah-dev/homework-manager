@@ -41,6 +41,15 @@ export function draftKeys(): string[] {
   }
 }
 
+/** 下書きを残した後に増えた項目は、違いに数えない */
+function isOutdated<T extends object>(base: string, initial: T) {
+  try {
+    return JSON.stringify({ ...initial, ...JSON.parse(base) }) !== JSON.stringify(initial);
+  } catch {
+    return true;
+  }
+}
+
 const subscribe = () => () => {};
 
 /** 端末に残した下書きはサーバーから見えないので、ブラウザで動き始めたかを確かめてから読む */
@@ -80,7 +89,7 @@ export function useDraft<T extends object>(key: string, initial: T) {
     /** 前に書きかけた内容を出しているか */
     restored,
     /** 書きかけた後に、保存されている側の内容が変わったか */
-    outdated: restored && stored !== null && stored.base !== JSON.stringify(initial),
+    outdated: restored && stored !== null && isOutdated(stored.base, initial),
     /** 端末に残せなかったか */
     failed,
     update(patch: Partial<T>) {

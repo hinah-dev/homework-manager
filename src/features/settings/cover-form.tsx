@@ -21,21 +21,20 @@ export function CoverForm({ cover }: { cover: Cover }) {
         <span className="label">管理者の本名</span>
         <input {...field("fullName")} autoComplete="name" />
         <span className="hint mt-1.5 block">
-          {value.fullName.trim()
-            ? `表紙に載る文: ${copyrightNote(value.fullName.trim())}`
-            : "入力すると、著作権があなたに属することを表紙に載せます。空のときは載せません。"}
+          表紙に載る文: {copyrightNote(value.fullName.trim())}
+          {!value.fullName.trim() && "（本名を入れると，著作権があなたに属することも載ります）"}
         </span>
       </label>
       <label className="block">
-        <span className="label">連絡のお願い（宿題の表紙の、問題一覧の下に載ります）</span>
+        <span className="label">連絡のお願い（宿題の表紙に、枠で囲んで載ります）</span>
         <textarea {...field("contactNote")} rows={2} />
       </label>
       <label className="block">
-        <span className="label">宿題の注意事項（1行に1つ）</span>
+        <span className="label">宿題の注意事項（1行に1つ。著作権の文の後に載ります）</span>
         <textarea {...field("problemNotes")} rows={5} />
       </label>
       <label className="block">
-        <span className="label">解答の注意事項（1行に1つ）</span>
+        <span className="label">解答の注意事項（1行に1つ。著作権の文の後に載ります）</span>
         <textarea {...field("solutionNotes")} rows={5} />
       </label>
       <div className="flex flex-wrap items-center gap-3">

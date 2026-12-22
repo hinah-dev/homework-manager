@@ -67,6 +67,9 @@ body {
   .badge-warn {
     @apply bg-amber-100 text-amber-900;
   }
+  .badge-source {
+    @apply border border-neutral-400 bg-white;
+  }
   .badge-draft {
     @apply bg-amber-200 font-bold text-amber-950;
   }

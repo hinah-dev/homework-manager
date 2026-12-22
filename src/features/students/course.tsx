@@ -1,3 +1,5 @@
+import { schoolName } from "@/features/problems/filter";
+
 export const COURSES = [
   {
     value: "transfer",
@@ -18,4 +20,17 @@ export const courseBorder = (course: string | null) => find(course)?.border ?? "
 export function CourseBadge({ course }: { course: string | null }) {
   const found = find(course);
   return <span className={`badge ${found?.badge ?? ""}`}>{found?.label ?? "コース未設定"}</span>;
+}
+
+/** 志望校と目標 */
+export function StudentTags({ tags }: { tags: string[] }) {
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {tags.map((tag) => (
+        <span key={tag} className="badge badge-tag">
+          {schoolName(tag)}
+        </span>
+      ))}
+    </span>
+  );
 }

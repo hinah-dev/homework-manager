@@ -231,3 +231,35 @@ test("完全に消せるのはゴミ箱の問題だけで、出題の記録は�
     .eq("assignment_id", assignment);
   expect(history).toHaveLength(2);
 });
+
+test("参考元を問題と一緒に保存し、学校を消すと年度も消える", async () => {
+  const save = async (school: string, id?: string) => {
+    const { data } = await teacher
+      .rpc("save_sourced_problem", {
+        p_id: id,
+        p_subject: "数学",
+        p_unit: "微分",
+        p_title: "参考元",
+        p_body: "本文",
+        p_solution: "解答",
+        p_source_school: school,
+        p_source_year: 2026,
+        p_adapted: true,
+      })
+      .throwOnError();
+    const { data: row } = await teacher
+      .from("problems")
+      .select("id, source_school, source_year, adapted")
+      .eq("id", data as unknown as string)
+      .single();
+    return row!;
+  };
+  const saved = await save(" 東大 ");
+  expect(saved).toMatchObject({ source_school: "東大", source_year: 2026, adapted: true });
+  expect(await save("", saved.id)).toEqual({
+    id: saved.id,
+    source_school: "",
+    source_year: null,
+    adapted: false,
+  });
+});

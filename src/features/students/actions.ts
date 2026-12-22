@@ -13,9 +13,17 @@ export async function saveStudent(
   const name = String(form.get("display_name") ?? "").trim();
   if (!name) return "名前を入力してください。";
   const course = String(form.get("course") ?? "");
+  const list = (field: string) => form.getAll(field).map(String).filter(Boolean);
+  const lessons = String(form.get("weekly_lessons") ?? "").trim();
+  if (lessons !== "" && !(Number(lessons) >= 0 && Number(lessons) < 100)) {
+    return "週のコマ数は、0以上の数字で入力してください。";
+  }
   const values = {
     display_name: name,
     course: isCourse(course) ? course : null,
+    teaching_subjects: list("teaching_subjects"),
+    weekly_lessons: lessons === "" ? null : Number(lessons),
+    tags: list("tags"),
     memo: String(form.get("memo") ?? ""),
     is_active: id === null || form.get("is_active") === "on",
   };

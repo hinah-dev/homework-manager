@@ -142,6 +142,9 @@ export type Database = {
       };
       problems: {
         Row: {
+          adapted: boolean;
+          source_school: string;
+          source_year: number | null;
           archived_at: string | null;
           body_md: string;
           created_at: string;
@@ -156,6 +159,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          adapted?: boolean;
+          source_school?: string;
+          source_year?: number | null;
           archived_at?: string | null;
           body_md?: string;
           created_at?: string;
@@ -169,6 +175,9 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          adapted?: boolean;
+          source_school?: string;
+          source_year?: number | null;
           archived_at?: string | null;
           body_md?: string;
           created_at?: string;
@@ -220,6 +229,9 @@ export type Database = {
       };
       students: {
         Row: {
+          tags: string[];
+          teaching_subjects: string[];
+          weekly_lessons: number | null;
           course: string | null;
           created_at: string;
           discord_name: string | null;
@@ -230,6 +242,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          tags?: string[];
+          teaching_subjects?: string[];
+          weekly_lessons?: number | null;
           course?: string | null;
           created_at?: string;
           discord_name?: string | null;
@@ -239,6 +254,9 @@ export type Database = {
           memo?: string;
         };
         Update: {
+          tags?: string[];
+          teaching_subjects?: string[];
+          weekly_lessons?: number | null;
           course?: string | null;
           created_at?: string;
           discord_name?: string | null;
@@ -367,6 +385,22 @@ export type Database = {
       purge_problems: { Args: { p_ids: string[] }; Returns: undefined };
       save_problem: {
         Args: {
+          p_body: string;
+          p_difficulty?: number;
+          p_id?: string;
+          p_solution: string;
+          p_subject: string;
+          p_tags?: string[];
+          p_title: string;
+          p_unit: string;
+        };
+        Returns: string;
+      };
+      save_sourced_problem: {
+        Args: {
+          p_adapted: boolean;
+          p_source_school: string;
+          p_source_year?: number;
           p_body: string;
           p_difficulty?: number;
           p_id?: string;

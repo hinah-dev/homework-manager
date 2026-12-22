@@ -20,6 +20,8 @@ type Filterable = {
   unit: string;
   title: string;
   body: string;
+  sourceSchool: string;
+  sourceYear: number | null;
   difficulty: number | null;
   tags: string[];
 };
@@ -28,7 +30,8 @@ type Filterable = {
 export function filterProblems<T extends Filterable>(problems: T[], filter: ProblemFilter): T[] {
   const words = filter.q.toLowerCase().split(/\s+/).filter(Boolean);
   return problems.filter((p) => {
-    const text = `No.${p.number}\n${p.title}\n${p.body}`.toLowerCase();
+    const text =
+      `No.${p.number}\n${p.title}\n${p.sourceSchool} ${p.sourceYear ?? ""}\n${p.body}`.toLowerCase();
     return (
       words.every((w) => text.includes(w)) &&
       (!filter.subject || p.subject === filter.subject) &&

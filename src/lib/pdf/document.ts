@@ -1,5 +1,5 @@
 import { CONTENT_CSS } from "@/components/content/content-css";
-import { copyrightNote, noteLines, type Cover } from "./cover";
+import { copyrightNote, noteLines, withCommas, type Cover } from "./cover";
 import { hasContentError, renderMarkdown } from "@/components/content/render-markdown";
 
 export const PDF_KINDS = ["problems", "solutions", "both"] as const;
@@ -12,8 +12,8 @@ export const PDF_KIND_LABEL: Record<PdfKind, string> = {
 
 export type PdfProblem = {
   title: string;
-  /** 表紙の問題一覧に出す科目と単元 */
-  category: string;
+  /** 参考元。例: 「東大 2026年 参考」。解答の見出しの横に載せる */
+  source: string;
   body: string;
   solution: string;
 };
@@ -64,12 +64,7 @@ body { margin: 0; color: #000; font: 10.5pt/1.95 "Noto Serif JP"; text-align: ju
 .cover .who :is(th, td) { padding: 2mm 4mm; border: .25mm solid #000; text-align: left; font-weight: 400; }
 .cover .who th { width: 32mm; text-align: center; }
 .cover h2 { margin: 10mm 0 2mm; }
-.cover .list { margin: 0; padding: 0; list-style: none; border-top: .25mm solid #000; }
-.cover .list li { display: flex; gap: 2em; padding: .8mm 2mm; border-bottom: .1mm solid #000; }
-.cover .list li:last-child { border-bottom: .25mm solid #000; }
-.cover .list.many { columns: 2; column-gap: 8mm; }
-.cover .list.many li { break-inside: avoid; font-size: 9pt; }
-.cover .contact { margin: 4mm 0 0; padding: 2.5mm 4mm; border: .5mm solid #000; font: 700 10.5pt/1.7 "Noto Sans JP"; }
+.cover .contact { margin: 12mm 0 0; padding: 2.5mm 4mm; border: .5mm solid #000; font: 700 10.5pt/1.7 "Noto Sans JP"; }
 .cover .notes { margin: 0; padding-left: 1.6em; list-style: decimal; }
 .cover .notes li { padding-left: .4em; }
 .cover .copyright { margin: 8mm 0 0; text-align: center; font-size: 9pt; }
@@ -81,6 +76,7 @@ section { margin-top: 8mm; }
 .keep-together { break-inside: avoid; }
 .one-per-page section + section { break-before: page; margin-top: 0; }
 h2 { margin: 0 0 3mm; font: 700 12pt/1.6 "Noto Sans JP"; break-after: avoid; }
+h2 .source { margin-left: .5em; font: 400 9.5pt/1.6 "Noto Serif JP"; }
 .body { padding-left: 1em; overflow-wrap: anywhere; }
 .body pre { white-space: pre-wrap; }
 .content .katex-display.wrap { text-align: left; }
@@ -102,8 +98,12 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
           );
         }
         const body = html || "<p>（解答は登録されていません。）</p>";
+        const source =
+          field === "solution" && p.source
+            ? `<span class="source">（${escapeHtml(p.source)}）</span>`
+            : "";
         const label = `「${p.title}」の${field === "body" ? "問題文" : "解答"}`;
-        return `<section class="${field === "body" ? "problem" : "solution"}" data-label="${escapeHtml(label)}"><h2>第${i + 1}問</h2><div class="body content">${body}</div></section>`;
+        return `<section class="${field === "body" ? "problem" : "solution"}" data-label="${escapeHtml(label)}"><h2>第${i + 1}問${source}</h2><div class="body content">${body}</div></section>`;
       })
       .join("");
 
@@ -112,25 +112,21 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
 <h1 class="title">${escapeHtml(input.title)}${suffix}</h1>
 <p class="meta">${input.dueOn ? `<span>提出期限　${formatDate(input.dueOn)}</span>` : ""}<span>氏名　${escapeHtml(input.studentName)}</span></p>
 </header>`;
-  // 著作権の注意は、設定で本名を登録したときだけ載せる
   const owner = input.cover.fullName.trim();
   const cover = (suffix: string) => {
-    const notes = noteLines(
-      kind === "solutions" ? input.cover.solutionNotes : input.cover.problemNotes,
-    );
-    if (owner) notes.push(copyrightNote(owner));
-    const contact = kind === "problems" ? input.cover.contactNote.trim() : "";
+    const hasSource = input.problems.some((p) => p.source);
+    const notes = [
+      copyrightNote(owner, hasSource),
+      ...noteLines(kind === "solutions" ? input.cover.solutionNotes : input.cover.problemNotes),
+    ];
+    const contact = kind === "problems" ? withCommas(input.cover.contactNote.trim()) : "";
     const year = new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" });
     return `<div class="cover">
 <h1>${escapeHtml(input.title)}${suffix}</h1>
 <table class="who"><tr><th>氏名</th><td>${escapeHtml(input.studentName)}</td></tr>
 ${input.dueOn ? `<tr><th>提出期限</th><td>${formatDate(input.dueOn)}</td></tr>` : ""}</table>
-<h2>問題一覧</h2>
-<ol class="list${input.problems.length > 8 ? " many" : ""}">${input.problems
-      .map((p, i) => `<li><span>第${i + 1}問</span><span>${escapeHtml(p.category)}</span></li>`)
-      .join("")}</ol>
 ${contact ? `<p class="contact">${escapeHtml(contact)}</p>` : ""}
-${notes.length > 0 ? `<h2>注意事項</h2><ol class="notes">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ol>` : ""}
+<h2>注意事項</h2><ol class="notes">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ol>
 ${owner ? `<p class="copyright">© ${year.format(new Date(input.issuedOn))} ${escapeHtml(owner)}</p>` : ""}
 </div>`;
   };

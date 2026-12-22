@@ -307,7 +307,7 @@ function Form({ draftKey, students, problems, named, issued, initial }: Props) {
               <Link className="link" href="/settings">
                 設定
               </Link>
-              で本名を登録すると、表紙に著作権の注意が載ります。
+              で本名を登録すると、著作権があなたに属することが表紙に載ります。
             </span>
           </p>
         )}

@@ -6,11 +6,14 @@ import {
   rankTags,
   type ProblemFilter,
 } from "@/features/problems/filter";
+import { sourceLabel } from "@/features/problems/source";
 import { sortProblems, type SortKey } from "@/features/problems/sort";
 
 const problems = [
   {
     number: 1,
+    sourceSchool: "",
+    sourceYear: null,
     subject: "数学",
     unit: "微分",
     title: "極値",
@@ -20,6 +23,8 @@ const problems = [
   },
   {
     number: 2,
+    sourceSchool: "",
+    sourceYear: null,
     subject: "物理",
     unit: "力学",
     title: "落下",
@@ -71,4 +76,12 @@ test("昇順と降順に並べ、難易度のない問題は最後に置く", ()
   expect(order("createdAt", true)).toEqual([1, 10, 2]);
   expect(order("difficulty", false)).toEqual([10, 1, 2]);
   expect(order("difficulty", true)).toEqual([1, 10, 2]);
+});
+
+test("参考元の書き方", () => {
+  const label = (sourceSchool: string, sourceYear: number | null, adapted: boolean) =>
+    sourceLabel({ sourceSchool, sourceYear, adapted });
+  expect(label("東大", 2026, false)).toBe("東大 2026年 参考");
+  expect(label(" 東大 ", null, true)).toBe("東大 改");
+  expect(label("", 2026, true)).toBe("");
 });

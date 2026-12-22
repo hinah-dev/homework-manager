@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import type { ProblemSource } from "./source";
 
-export type ProblemInput = {
+export type ProblemInput = ProblemSource & {
   subject: string;
   unit: string;
   title: string;
@@ -19,8 +20,12 @@ export async function saveProblem(id: string | null, input: ProblemInput): Promi
   if (!input.subject.trim() || !input.unit.trim() || !input.title.trim()) {
     return { error: "題名、科目、単元を入力してください。" };
   }
+  const year = input.sourceYear;
+  if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2200)) {
+    return { error: "参考元の年度は、2026のような西暦で入力してください。" };
+  }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("save_problem", {
+  const { data, error } = await supabase.rpc("save_sourced_problem", {
     p_id: id ?? undefined,
     p_subject: input.subject,
     p_unit: input.unit,
@@ -29,6 +34,9 @@ export async function saveProblem(id: string | null, input: ProblemInput): Promi
     p_solution: input.solution,
     p_difficulty: input.difficulty ?? undefined,
     p_tags: input.tags,
+    p_source_school: input.sourceSchool,
+    p_source_year: input.sourceYear ?? undefined,
+    p_adapted: input.adapted,
   });
   if (error) {
     console.error("save_problem", error);

@@ -1,24 +1,31 @@
+const SHARING_NOTES = `問題や解説を，SNSや動画，質問サイトなどのインターネット上に載せないでください。
+友人などへの共有も，できるだけ控えてください。`;
+
 /** 表紙に載せる文。設定で変えていなければ、ここの文を使う */
 export const DEFAULT_COVER = {
-  problemNotes: `問題は次のページから始まります。
-解答には、答えだけでなく、途中の式や考え方も書いてください。
-まず何も見ずに解き、分からなかった所に印を付けておいてください。
-問題文に誤りや読みにくい所を見つけたときは、知らせてください。`,
-  solutionNotes: `解答と解説は次のページから始まります。
-自分で解き終えてから読んでください。
-間違えた問題は、解説を読んだ後に、何も見ずにもう一度解いてください。
-解説を読んでも分からない所は、質問してください。`,
-  contactNote: "宿題が終わったとき、または解答を見たいときは、連絡してください。",
+  problemNotes: SHARING_NOTES,
+  solutionNotes: `解説を読んで分からない所はメモしておき，授業で聞いてください。
+${SHARING_NOTES}`,
+  contactNote:
+    "宿題が終わったら，ご連絡ください。途中で解答を確認したい場合も，遠慮なくお知らせください。",
 };
 
 export type Cover = typeof DEFAULT_COVER & { fullName: string };
 
+/** 表紙の読点は「，」にそろえる */
+export const withCommas = (text: string) => text.replaceAll("、", "，");
+
 /** 1行を1つの項目にする */
 export const noteLines = (text: string) =>
-  text
+  withCommas(text)
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
 
-export const copyrightNote = (fullName: string) =>
-  `この冊子の問題と解説の著作権は、${fullName}に属します。許可なく複製、転載、配布、インターネットへの投稿をしないでください。`;
+/** 参考元のある問題を含むときは、もとの問題まで自分のものだと読めないように断る */
+export const copyrightNote = (fullName: string, hasSource = false) =>
+  `この冊子の問題と解説は，著作権で保護されています。${
+    fullName ? `著作権は${fullName}に属します。` : ""
+  }${
+    fullName && hasSource ? "ただし，解答に参考元を示した問題の，もとになった問題は除きます。" : ""
+  }無断で複製，転載，配布しないでください。`;

@@ -1,8 +1,8 @@
 "use client";
 
+import { TagInput } from "@/components/tag-input";
 import { groupTags, SCHOOL_PREFIX, schoolName } from "./filter";
 import { TagChips } from "./tag-chips";
-import { TagInput } from "./tag-input";
 
 /** 用途、志望校、そのほかのタグ。保存するときは1つの並びにまとめる */
 export function TagField({

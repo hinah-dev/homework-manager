@@ -10,6 +10,7 @@ import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
 import { MarkdownField } from "./markdown-field";
 import { newDraftKey, newProblemUrl } from "./new-draft";
+import { sourceLabel } from "./source";
 import { TagField } from "./tag-field";
 import { TrashButton } from "./trash-button";
 
@@ -21,6 +22,9 @@ const EMPTY: ProblemInput = {
   solution: "",
   difficulty: null,
   tags: [],
+  sourceSchool: "",
+  sourceYear: null,
+  adapted: false,
 };
 
 type Props = {
@@ -31,6 +35,7 @@ type Props = {
   trashed?: boolean;
   units: { subject: string; unit: string }[];
   tags: string[];
+  sourceSchools: string[];
 };
 
 export function ProblemEditor(props: Props) {
@@ -44,6 +49,7 @@ function Editor({
   trashed = false,
   units,
   tags,
+  sourceSchools,
 }: Props) {
   const router = useRouter();
   const draft = useDraft(id ? `problem:${id}` : newDraftKey(draftName), initial);
@@ -67,7 +73,11 @@ function Editor({
   function importAsNew(parsed: Partial<ProblemInput>) {
     const name = crypto.randomUUID();
     const { subject, unit, difficulty } = input;
-    const patch = { subject, unit, difficulty, tags: input.tags.filter(isPresetTag) };
+    const { sourceSchool, sourceYear, adapted } = input;
+    const patch = {
+      ...{ subject, unit, difficulty, tags: input.tags.filter(isPresetTag) },
+      ...{ sourceSchool, sourceYear, adapted },
+    };
     if (writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withPresetTags(parsed) })) {
       router.push(newProblemUrl(name));
     } else {
@@ -203,6 +213,7 @@ function Editor({
             </label>
           </div>
 
+          <SourceField value={input} schools={sourceSchools} onChange={set} />
           <TagField value={input.tags} candidates={tags} onChange={(tags) => set({ tags })} />
         </section>
 
@@ -260,6 +271,76 @@ function Editor({
         </div>
       </fieldset>
     </form>
+  );
+}
+
+/** 参考にした過去問や問題集。学校を入れると、年度と書き方を選べる */
+function SourceField({
+  value,
+  schools,
+  onChange,
+}: {
+  value: ProblemInput;
+  schools: string[];
+  onChange: (patch: Partial<ProblemInput>) => void;
+}) {
+  const label = sourceLabel(value);
+  return (
+    <fieldset>
+      <legend className="label">参考元（過去問や問題集を参考にしたとき）</legend>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          className="field w-52"
+          aria-label="参考元の学校"
+          placeholder="例: 東大"
+          list="source-schools"
+          value={value.sourceSchool}
+          onChange={(e) =>
+            onChange(
+              e.target.value
+                ? { sourceSchool: e.target.value }
+                : { sourceSchool: "", sourceYear: null, adapted: false },
+            )
+          }
+        />
+        <datalist id="source-schools">
+          {schools.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+        {label && (
+          <>
+            <label className="flex items-center gap-1.5">
+              <input
+                className="field w-24"
+                type="number"
+                aria-label="参考元の年度"
+                placeholder="2026"
+                min={1900}
+                max={2200}
+                value={value.sourceYear ?? ""}
+                onChange={(e) =>
+                  onChange({ sourceYear: e.target.value ? Number(e.target.value) : null })
+                }
+              />
+              年
+            </label>
+            {[false, true].map((adapted) => (
+              <label key={String(adapted)} className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  name="adapted"
+                  checked={value.adapted === adapted}
+                  onChange={() => onChange({ adapted })}
+                />
+                {adapted ? "改" : "参考"}
+              </label>
+            ))}
+            <span className="hint">解答のPDFに「{label}」と載ります。</span>
+          </>
+        )}
+      </div>
+    </fieldset>
   );
 }
 

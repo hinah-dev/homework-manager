@@ -1,7 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Spinner } from "@/components/loading";
+import { TagInput } from "@/components/tag-input";
+import { groupTags, SCHOOL_PREFIX, schoolName } from "@/features/problems/filter";
 import { saveStudent } from "./actions";
 import { COURSES, courseBorder } from "./course";
 
@@ -9,17 +11,32 @@ type Student = {
   id: string;
   display_name: string;
   course: string | null;
+  teaching_subjects: string[];
+  weekly_lessons: number | null;
+  tags: string[];
   memo: string;
   is_active: boolean;
 };
 
-export function StudentForm({ student }: { student?: Student }) {
+export type StudentCandidates = { subjects: string[]; tags: string[] };
+
+export function StudentForm({
+  student,
+  candidates,
+}: {
+  student?: Student;
+  candidates: StudentCandidates;
+}) {
+  const [subjects, setSubjects] = useState(student?.teaching_subjects ?? []);
+  const [tags, setTags] = useState(student?.tags ?? []);
+  const schools = tags.filter((t) => t.startsWith(SCHOOL_PREFIX));
+  const goals = tags.filter((t) => !t.startsWith(SCHOOL_PREFIX));
   const [error, action, pending] = useActionState(
     saveStudent.bind(null, student?.id ?? null),
     null,
   );
   return (
-    <form action={action} className="max-w-xl space-y-4">
+    <form action={action} className="max-w-3xl space-y-5">
       <label className="block">
         <span className="label">名前</span>
         <input
@@ -49,6 +66,47 @@ export function StudentForm({ student }: { student?: Student }) {
           ))}
         </div>
       </fieldset>
+      <div className="grid gap-5 md:grid-cols-2">
+        <TagInput
+          name="担当科目"
+          placeholder="例: 数学"
+          value={subjects}
+          candidates={candidates.subjects}
+          onChange={setSubjects}
+        />
+        <label className="block">
+          <span className="label">週のコマ数</span>
+          <input
+            className="field w-28"
+            type="number"
+            name="weekly_lessons"
+            min={0}
+            max={99}
+            step={0.5}
+            defaultValue={student?.weekly_lessons ?? ""}
+          />
+        </label>
+        <TagInput
+          name="志望校"
+          placeholder="例: 東京大学"
+          value={schools.map(schoolName)}
+          candidates={groupTags(candidates.tags).schools.map(schoolName)}
+          onChange={(next) => setTags([...next.map((s) => SCHOOL_PREFIX + s), ...goals])}
+        />
+        <TagInput
+          name="目標"
+          placeholder="例: 定期試験で80点"
+          value={goals}
+          candidates={candidates.tags.filter((t) => !t.startsWith(SCHOOL_PREFIX))}
+          onChange={(next) => setTags([...schools, ...next])}
+        />
+      </div>
+      {subjects.map((s) => (
+        <input key={s} type="hidden" name="teaching_subjects" value={s} />
+      ))}
+      {tags.map((t) => (
+        <input key={t} type="hidden" name="tags" value={t} />
+      ))}
       <label className="block">
         <span className="label">メモ</span>
         <textarea className="field" name="memo" rows={3} defaultValue={student?.memo} />

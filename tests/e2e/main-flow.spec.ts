@@ -290,15 +290,52 @@ test("設定した本名と注意事項を、読み込み直しても使う", as
   await expect(page.getByText("本名を登録すると")).toBeVisible();
   await page.getByRole("link", { name: "設定", exact: true }).first().click();
   await page.getByLabel("管理者の本名").fill("教師 花子");
-  await expect(page.getByText("著作権は、教師 花子に属します")).toBeVisible();
+  await expect(page.getByText("著作権は教師 花子に属します")).toBeVisible();
   await page.getByLabel("宿題の注意事項").fill("一行目\n二行目");
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.getByText("保存しました。")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("管理者の本名")).toHaveValue("教師 花子");
   await expect(page.getByLabel("宿題の注意事項")).toHaveValue("一行目\n二行目");
-  await expect(page.getByLabel("連絡のお願い")).toHaveValue(/連絡してください/);
+  await expect(page.getByLabel("連絡のお願い")).toHaveValue(/ご連絡ください/);
   await page.goto("/assignments/new");
   await expect(page.getByRole("heading", { name: "宿題を作る" })).toBeVisible();
   await expect(page.getByText("本名を登録すると")).toHaveCount(0);
+});
+
+test("生徒の基本情報と、問題の参考元を登録する", async ({ page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  await login(page, true);
+  await page.goto("/students");
+  await openStudentForm(page);
+  await page.getByLabel("名前", { exact: true }).fill(`生徒 ${tag}`);
+  await page.getByLabel("編入コース").check();
+  await page.getByLabel("担当科目（").fill("数学、物理");
+  await page.getByLabel("週のコマ数").fill("1.5");
+  await page.getByLabel("志望校（").fill(`大学${tag}`);
+  await page.getByLabel("目標（").fill(`80点${tag}`);
+  // 最後の欄は、Enterを押さずに登録しても入る
+  await page.getByRole("button", { name: "登録", exact: true }).click();
+  await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
+  for (const text of ["数学、物理", "1.5", `大学${tag}`, `80点${tag}`]) {
+    await expect(page.getByRole("definition").filter({ hasText: text })).toBeVisible();
+  }
+
+  // 生徒に付けた志望校は、問題の候補にも出る
+  await addProblem(page, `参考 ${tag}`, "$x$ を求めよ。", "$1$");
+  await expect(
+    page.getByRole("group", { name: "志望校の候補" }).getByText(`大学${tag}`),
+  ).toBeVisible();
+  await page.getByLabel("参考元の学校").fill("東大");
+  await page.getByLabel("参考元の年度").fill("2026");
+  await expect(page.getByText("「東大 2026年 参考」と載ります")).toBeVisible();
+  await page.getByLabel("改", { exact: true }).check();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText("保存しました。")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("「東大 2026年 改」と載ります")).toBeVisible();
+  await page.goto("/problems");
+  await expect(page.getByRole("listitem").filter({ hasText: `参考 ${tag}` })).toContainText(
+    "東大 2026年 改",
+  );
 });

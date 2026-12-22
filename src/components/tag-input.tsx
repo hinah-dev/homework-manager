@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { unique } from "./filter";
 
 const MAX_CANDIDATES = 20;
 
@@ -22,7 +21,7 @@ export function TagInput({
   const [text, setText] = useState("");
   const add = (input: string) => {
     const added = input.split(/[,、，]/).map((t) => t.trim());
-    const next = unique([...value, ...added]).filter(Boolean);
+    const next = [...new Set([...value, ...added])].filter(Boolean);
     if (next.length > value.length) onChange(next);
     setText("");
   };
