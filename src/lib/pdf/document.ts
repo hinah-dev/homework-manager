@@ -78,7 +78,8 @@ body { margin: 0; color: #000; font: 10.5pt/1.95 "Noto Serif JP"; text-align: ju
 section + header { break-before: page; }
 section { margin-top: 8mm; }
 .keep-together { break-inside: avoid; }
-.one-per-page section + section { break-before: page; margin-top: 0; }
+/* 解答は、いつも大問ごとにページを改める */
+:is(.one-per-page section, .solution) + section { break-before: page; margin-top: 0; }
 h2 { margin: 0 0 3mm; font: 700 12pt/1.6 "Noto Sans JP"; break-after: avoid; }
 h2 .source { margin-left: .5em; font: 400 9.5pt/1.6 "Noto Serif JP"; }
 h2 .back { float: right; padding: 0 2.5mm; border: .25mm solid #000; border-radius: 1mm; color: inherit; font: 400 8.5pt/1.7 "Noto Serif JP"; text-decoration: none; }
@@ -169,7 +170,7 @@ ${owner ? `<p class="copyright">© ${year.format(new Date(input.issuedOn))} ${es
 <link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/noto-sans-jp/700.css">
 <link rel="stylesheet" href="${ASSET_ORIGIN}/katex/katex.min.css">
 <style>${CSS}</style></head>
-<body class="${input.onePerPage && kind !== "solutions" ? "one-per-page" : ""}">
+<body class="${input.onePerPage ? "one-per-page" : ""}">
 ${main}
 </body></html>`;
 }

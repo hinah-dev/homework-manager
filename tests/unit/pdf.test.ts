@@ -153,6 +153,17 @@ describe("PDF", () => {
     expect(countPages(pdfs.solutions)).toBe(3);
   });
 
+  test("解答は、いつも大問ごとにページを改める", async () => {
+    const p = { title: "D", source: "", body: "$x$", solution: "$x$" };
+    const pdfs = await generatePdfs(
+      { ...input, problems: [p, p, p] },
+      ["problems", "solutions", "both"],
+      async () => null,
+    );
+    // 表紙のほかに、問題は1ページ、解答は3ページ
+    expect(Object.values(pdfs).map(countPages)).toEqual([2, 4, 5]);
+  });
+
   test("ファイル名は、日本時間の出題日と、使える文字だけにする", () => {
     expect(pdfFileName("problems", "山田 太郎", "2026-12-21T15:30:00Z")).toBe(
       "宿題_山田 太郎_2026-12-22出題.pdf",

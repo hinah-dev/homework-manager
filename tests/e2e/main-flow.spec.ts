@@ -15,6 +15,7 @@ async function login(page: Page, teacher: boolean) {
   await page.getByLabel("パスワード").fill(password);
   await page.getByRole("button", { name: "ログイン" }).click();
   await expect(page).toHaveURL(/\/problems$/);
+  return { email, password };
 }
 
 async function addProblem(page: Page, title: string, body: string, solution: string) {
@@ -351,6 +352,36 @@ test("設定した本名と注意事項を、読み込み直しても使う", as
   await expect(page.getByText("本名を登録すると")).toHaveCount(0);
 });
 
+test("今のパスワードを確かめて、新しいパスワードに変える", async ({ page }) => {
+  const { email, password } = await login(page, true);
+  await page.goto("/settings");
+  const change = async (current: string, next: string, confirm = next) => {
+    await page.getByLabel("今のパスワード").fill(current);
+    await page.getByLabel("新しいパスワード（8文字以上）").fill(next);
+    await page.getByLabel("新しいパスワード（確認").fill(confirm);
+    await page.getByRole("button", { name: "パスワードを変更する" }).click();
+  };
+  const next = crypto.randomUUID();
+  await change(password, next, `${next}x`);
+  await expect(page.getByText("確認の欄と違います")).toBeVisible();
+  await change("wrong-password", next);
+  await expect(page.getByText("今のパスワードが違います")).toBeVisible();
+  await change(password, next);
+  await expect(page.getByText("変更しました。")).toBeVisible();
+
+  await page.getByRole("button", { name: "ログアウト" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  const signIn = async (value: string) => {
+    await page.getByLabel("メールアドレス").fill(email);
+    await page.getByLabel("パスワード").fill(value);
+    await page.getByRole("button", { name: "ログイン" }).click();
+  };
+  await signIn(password);
+  await expect(page.getByText("メールアドレスかパスワードが違います。")).toBeVisible();
+  await signIn(next);
+  await expect(page).toHaveURL(/\/problems$/);
+});
+
 test("生徒の基本情報と、問題の参考元を登録する", async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
@@ -371,6 +402,8 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
 
   // 生徒に付けた志望校は、問題の候補にも出る
   await addProblem(page, `参考 ${tag}`, "$x$ を求めよ。", "$1$");
+  // 候補は20件までなので、入力して絞り込む
+  await page.getByLabel("志望校（").fill(tag);
   await expect(
     page.getByRole("group", { name: "志望校の候補" }).getByText(`大学${tag}`),
   ).toBeVisible();

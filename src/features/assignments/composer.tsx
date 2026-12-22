@@ -292,7 +292,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
             checked={onePerPage}
             onChange={(e) => draft.update({ onePerPage: e.target.checked })}
           />
-          1問ごとにページを変える
+          問題も1問ごとにページを変える（解答は、いつも変わります）
         </label>
         {draft.dirty && !pending && (
           <p className="hint">

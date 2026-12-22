@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { logout } from "@/app/login/actions";
 import { CoverForm } from "@/features/settings/cover-form";
+import { PasswordForm } from "@/features/settings/password-form";
 import { getCover } from "@/features/settings/queries";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,6 +26,10 @@ export default async function SettingsPage() {
       <section className="card space-y-4">
         <h2 className="card-title">PDFの表紙</h2>
         <CoverForm cover={cover} />
+      </section>
+      <section className="card space-y-4">
+        <h2 className="card-title">パスワードの変更</h2>
+        <PasswordForm email={data.user?.email ?? ""} />
       </section>
     </div>
   );
