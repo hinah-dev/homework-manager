@@ -55,7 +55,8 @@ function Editor({
   tags,
 }: Props) {
   const router = useRouter();
-  const draft = useDraft(id ? `problem:${id}` : newDraftKey(draftName), initial);
+  const draftKey = id ? `problem:${id}` : newDraftKey(draftName);
+  const draft = useDraft(draftKey, initial);
   const { value: input, dirty } = draft;
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [pending, startSaving] = useTransition();
@@ -150,6 +151,7 @@ function Editor({
           </div>
         )}
         <AiPanel
+          extraKey={draftKey}
           units={units}
           tags={tags}
           input={input}

@@ -1,10 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  buildPrompt,
-  buildSimilarPrompt,
-  buildSolutionPrompt,
-  parseAiOutput,
-} from "@/features/problems/ai-import";
+import { buildPrompt, buildSimilarPrompt, parseAiOutput } from "@/features/problems/ai-import";
 
 test("AIの出力を、問題の各欄に分ける", () => {
   const output = String.raw`書き起こしました。
@@ -61,13 +56,22 @@ test("プロンプトに、登録済みの科目、単元、タグを入れる",
   expect(prompt).toContain("優先してください。\n理論から説明する");
 });
 
-test("解答だけを作るプロンプトに、問題文を入れる", () => {
-  const prompt = buildSolutionPrompt("$x^2=1$ を解け。");
-  expect(prompt).toContain("# 問題\n$x^2=1$ を解け。");
-  expect(prompt).not.toContain("【題名】");
+test("解答を段落に分けさせ、頼んだときだけ動かせる図の指示を入れる", () => {
+  const known = { units: [], tags: [] };
+  const prompt = buildPrompt(known);
+  expect(prompt).toContain("「【理論】」と「【解説】」の2つの段落に分ける");
   expect(prompt).not.toContain("動かせる図");
-  const visual = buildSolutionPrompt("x", { visual: true, extra: "(1) に入れる" });
+  const visual = buildPrompt({ ...known, visual: true, extra: "(1) に入れる" });
   expect(visual).toMatch(/# 動かせる図[^]*Three\.js[^]*# 特別な指示[^]*\(1\) に入れる/);
+});
+
+test("解答の中の【理論】【解説】【解答】では、欄を分けない", () => {
+  const solution = "【理論】\n定理\n【解説】\n計算\n【解答】\n$x=1$";
+  expect(parseAiOutput(`【題名】A\n【解答】\n${solution}\n【タグ】置換`)).toEqual({
+    title: "A",
+    solution,
+    tags: ["置換"],
+  });
 });
 
 test("類題のプロンプトに元の問題と解答を入れ、画像は（図）にする", () => {

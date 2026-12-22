@@ -10,6 +10,7 @@ import { SKIP, visit } from "unist-util-visit";
 import { rehypeFigures } from "./figure";
 import { normalizeMath } from "./math";
 import { LIST_OFFSET, normalizeOutline } from "./outline";
+import { normalizeParts } from "./parts";
 
 /** 本文中で画像を指す記法。`![図1](img:ファイル名)` */
 export const IMAGE_SCHEME = "img:";
@@ -143,6 +144,7 @@ export function renderMarkdown(
   markdown: string,
   { solution = false, imageBase = "/api/images/", siteUrl = "" } = {},
 ): string {
+  const source = normalizeFigures(normalizeReferences(normalizeMath(markdown)));
   return String(
     unified()
       .use(remarkParse)
@@ -155,9 +157,7 @@ export function renderMarkdown(
       .use(rehypeKatex, katexOptions)
       .use(rehypeGlueMath)
       .use(rehypeStringify)
-      .processSync(
-        normalizeOutline(normalizeFigures(normalizeReferences(normalizeMath(markdown))), solution),
-      ),
+      .processSync(normalizeOutline(solution ? normalizeParts(source) : source, solution)),
   );
 }
 

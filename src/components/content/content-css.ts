@@ -8,6 +8,10 @@ export const CONTENT_CSS = `
 .content p { margin: 0 0 1.5mm; text-indent: 1em; }
 .content li > p, .content p:has(> img:only-child) { text-indent: 0; }
 .content :is(h1, h2, h3, h4) { margin: 4mm 0 2mm; font: 700 10.5pt/1.8 "Noto Sans JP", sans-serif; }
+/* 理論と解説などの境目 */
+.content h2:not(:first-child) { margin-top: 6mm; padding-top: 4mm; border-top: .25mm solid #000; }
+.content hr { margin: 6mm 0; border: 0; border-top: .25mm solid #000; }
+.content hr:has(+ h2) { display: none; }
 .content ol { margin: 2.5mm 0; padding-left: 2.2em; list-style: paren; }
 .content :is(ol ol, ol.roman) { list-style: paren-roman; }
 .content ol.alpha { list-style: paren-alpha; }

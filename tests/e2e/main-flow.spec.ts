@@ -145,7 +145,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
 
   // 編集画面でも、AIのプロンプトを使える
   await page.getByRole("link", { name: first }).click();
-  await expect(page.getByRole("button", { name: "この問題の解答を作る" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "この問題の類題を作る" })).toBeVisible();
   await page.goBack();
 
   // 次に選ぶとき、出題済みだと分かる
@@ -291,6 +291,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(row("元")).toContainText("定期試験");
   await page.getByRole("link", { name: "新しい問題" }).click();
   await expect(page.getByLabel("題名")).toHaveValue("");
+  await expect(page.getByLabel("AIへの特別な指示")).toHaveValue("");
   await page.getByRole("link", { name: "問題", exact: true }).click();
   page.on("dialog", (dialog) => dialog.accept());
   await row("類題").getByRole("button", { name: "下書きを破棄" }).click();
@@ -302,7 +303,8 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(page.getByText("1問の内容と難易度を入れた")).toBeVisible();
   const variety = await page.evaluate(() => navigator.clipboard.readText());
   expect(variety).toContain("$x^2=1$ を解け。");
-  expect(variety).toContain(`指示 ${tag}`);
+  // 特別な指示は、その問題だけで使う
+  expect(variety).not.toContain(`指示 ${tag}`);
 
   // 編集の破棄
   await row("元").getByRole("link").click();

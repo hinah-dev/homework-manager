@@ -6,7 +6,7 @@ import { Icon } from "@/components/icon";
 import { draftKeys, readDraft, removeDraft, useHydrated } from "@/lib/draft";
 import { formatDateTime } from "@/lib/format";
 import type { ProblemInput } from "./actions";
-import { buildVarietyPrompt, EXTRA_KEY } from "./ai-import";
+import { buildVarietyPrompt } from "./ai-import";
 import { EMPTY_FILTER, filterProblems, unique } from "./filter";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
@@ -36,7 +36,6 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
     const prompt = buildVarietyPrompt(rows, {
       units: problems,
       tags: unique(problems.flatMap((p) => p.tags)),
-      extra: localStorage.getItem(EXTRA_KEY) ?? "",
     });
     navigator.clipboard.writeText(prompt).then(
       () =>

@@ -178,4 +178,12 @@ $$y = \frac{1}{x}$$。
       "katex-error",
     );
   });
+
+  test("解答の【理論】【解説】を見出しにし、小問の続きにしない", () => {
+    const text = "【理論】\n定理。\n\n1. 計算\n   **【解説】**\n1. 解く\n【A】は点";
+    const html = renderMarkdown(text, { solution: true });
+    expect(html.match(/<h2>.*?<\/h2>/g)).toEqual(["<h2>【理論】</h2>", "<h2>【解説】</h2>"]);
+    expect(html).toMatch(/<\/ol>\s*<h2>【解説】<\/h2>\s*<ol>/);
+    expect(renderMarkdown("【資料】\n表")).not.toContain("<h2>");
+  });
 });

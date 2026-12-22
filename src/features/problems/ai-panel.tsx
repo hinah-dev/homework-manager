@@ -5,24 +5,22 @@ import { Icon } from "@/components/icon";
 import { takeVisuals } from "@/features/visuals/prompt";
 import { createClient } from "@/lib/supabase/client";
 import type { ProblemInput } from "./actions";
-import {
-  buildPrompt,
-  buildSimilarPrompt,
-  buildSolutionPrompt,
-  EXTRA_KEY,
-  parseAiOutput,
-  THEORY_FIRST,
-} from "./ai-import";
+import { buildPrompt, buildSimilarPrompt, parseAiOutput, THEORY_FIRST } from "./ai-import";
 
 const CLOSED_KEY = "ai-panel-closed";
+/** 特別な指示は、画面を移っても消えないよう、タブを閉じるまで残す */
+const EXTRA_PREFIX = "ai-extra:";
 
 export function AiPanel({
+  extraKey,
   units,
   tags,
   input,
   onImport,
   onImportAsNew,
 }: {
+  /** 特別な指示を、問題ごとに分けて残すための名前 */
+  extraKey: string;
   units: { subject: string; unit: string }[];
   tags: string[];
   input: ProblemInput;
@@ -31,7 +29,7 @@ export function AiPanel({
 }) {
   // 閉じたときだけ覚えておき、次も閉じたままにする
   const [open, setOpen] = useState(() => localStorage.getItem(CLOSED_KEY) === null);
-  const [extra, setExtra] = useState(() => localStorage.getItem(EXTRA_KEY) ?? "");
+  const [extra, setExtra] = useState(() => sessionStorage.getItem(EXTRA_PREFIX + extraKey) ?? "");
   const [output, setOutput] = useState("");
   const [loading, setLoading] = useState(false);
   const [similar, setSimilar] = useState(false);
@@ -44,7 +42,7 @@ export function AiPanel({
   function changeExtra(value: string) {
     setExtra(value);
     try {
-      localStorage.setItem(EXTRA_KEY, value);
+      sessionStorage.setItem(EXTRA_PREFIX + extraKey, value);
     } catch {
       // 残せなくても、この画面では使える
     }
@@ -153,9 +151,7 @@ export function AiPanel({
                 </span>
               </span>
             </label>
-            <p className="hint">
-              下のどのプロンプトにも入ります。上の欄の文はこの端末に残り、ほかの問題でも使われます。
-            </p>
+            <p className="hint">下のどのプロンプトにも入ります。ほかの問題には引き継がれません。</p>
           </div>
           <div className="space-y-2">
             <p className="flex items-start gap-2">
@@ -179,20 +175,6 @@ export function AiPanel({
               </button>
               {hasBody && (
                 <>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      setSimilar(false);
-                      void copy(
-                        buildSolutionPrompt(input.body, known),
-                        "下の問題文を入れたプロンプトをコピーしました。このまま送れます。",
-                      );
-                    }}
-                  >
-                    <Icon name="copy" />
-                    この問題の解答を作る
-                  </button>
                   <button
                     type="button"
                     className="btn"
