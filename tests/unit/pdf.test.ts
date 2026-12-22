@@ -67,6 +67,22 @@ describe("PDF", () => {
     expect(cover("problems", { ...input, dueOn: null })).not.toContain("提出期限");
   });
 
+  test("解答の表紙に、各問の解答へ移る目次を載せ、解答から戻れるようにする", async () => {
+    const solutions = buildPdfHtml("solutions", input);
+    for (const n of [1, 2]) {
+      expect(solutions).toContain(`<li><a href="#solution-${n}">第${n}問</a></li>`);
+      expect(solutions).toContain(`<section class="solution" id="solution-${n}"`);
+    }
+    expect(solutions.match(/<h2><a class="back" href="#contents">/g)).toHaveLength(2);
+    expect(buildPdfHtml("both", input)).toContain('href="#solution-2"');
+    expect(buildPdfHtml("problems", input)).not.toMatch(/#solution-|#contents/);
+    const pdfs = await generatePdfs(input, ["solutions"], async () => null);
+    // PDFの中の移動先として書き出される
+    const pdf = Buffer.from(pdfs.solutions).toString("latin1");
+    expect(pdf).toContain("/Dest /solution-2");
+    expect(pdf).toContain("/Dest /contents");
+  });
+
   test("参考元を解答だけに載せる", () => {
     const problems = [{ ...input.problems[0], source: "東大 2026年 参考" }, input.problems[1]];
     const solutions = buildPdfHtml("solutions", { ...input, problems });

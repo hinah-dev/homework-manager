@@ -69,6 +69,8 @@ body { margin: 0; color: #000; font: 10.5pt/1.95 "Noto Serif JP"; text-align: ju
 .cover .box { margin: 12mm 0 0; padding: 2.5mm 4mm; border: .5mm solid #000; font: 700 10.5pt/1.7 "Noto Sans JP"; }
 .cover .notes { margin: 0; padding-left: 1.6em; list-style: decimal; }
 .cover .notes li { padding-left: .4em; }
+.cover .contents { margin: 0; padding-left: 1.6em; columns: 4; list-style: disc; }
+.cover .contents a { color: inherit; text-underline-offset: .2em; }
 .cover .copyright { margin: 8mm 0 0; text-align: center; font-size: 9pt; }
 .title { margin: 0; text-align: center; font: 700 13pt/1.5 "Noto Sans JP"; letter-spacing: .08em; }
 .meta { display: flex; justify-content: space-between; margin: 1.5mm 0 0; padding-bottom: 1mm; border-bottom: .25mm solid #000; font-size: 9pt; line-height: 1.6; }
@@ -79,12 +81,16 @@ section { margin-top: 8mm; }
 .one-per-page section + section { break-before: page; margin-top: 0; }
 h2 { margin: 0 0 3mm; font: 700 12pt/1.6 "Noto Sans JP"; break-after: avoid; }
 h2 .source { margin-left: .5em; font: 400 9.5pt/1.6 "Noto Serif JP"; }
+h2 .back { float: right; padding: 0 2.5mm; border: .25mm solid #000; border-radius: 1mm; color: inherit; font: 400 8.5pt/1.7 "Noto Serif JP"; text-decoration: none; }
 .body { padding-left: 1em; overflow-wrap: anywhere; }
 .body pre { white-space: pre-wrap; }
 .content .katex-display.wrap { text-align: left; }
 .content .katex-display.wrap > .katex { text-align: left; white-space: normal; }
 .content .katex-display.wrap .base { margin: .3em 0; }
 ${CONTENT_CSS}`;
+
+/** 表紙の目次から移る先 */
+const solutionId = (index: number) => `solution-${index + 1}`;
 
 export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
   const sections = (field: "body" | "solution") =>
@@ -105,8 +111,11 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
           field === "solution" && p.source
             ? `<span class="source">（${escapeHtml(p.source)}）</span>`
             : "";
+        const back = field === "solution" ? '<a class="back" href="#contents">目次へ戻る</a>' : "";
         const label = `「${p.title}」の${field === "body" ? "問題文" : "解答"}`;
-        return `<section class="${field === "body" ? "problem" : "solution"}" data-label="${escapeHtml(label)}"><h2>第${i + 1}問${source}</h2><div class="body content">${body}</div></section>`;
+        const attributes =
+          field === "body" ? 'class="problem"' : `class="solution" id="${solutionId(i)}"`;
+        return `<section ${attributes} data-label="${escapeHtml(label)}"><h2>${back}第${i + 1}問${source}</h2><div class="body content">${body}</div></section>`;
       })
       .join("");
 
@@ -116,6 +125,10 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
 <p class="meta">${input.dueOn ? `<span>提出期限　${formatDate(input.dueOn)}</span>` : ""}<span>氏名　${escapeHtml(input.studentName)}</span></p>
 </header>`;
   const owner = input.cover.fullName.trim();
+  // 題名や単元は表紙に載せず、番号だけにする
+  const contents = `<h2 id="contents">目次</h2><ul class="contents">${input.problems
+    .map((_, i) => `<li><a href="#${solutionId(i)}">第${i + 1}問</a></li>`)
+    .join("")}</ul>`;
   const cover = (suffix: string) => {
     const notes = [
       copyrightNote(owner),
@@ -135,6 +148,7 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
 ${input.dueOn ? `<tr><th>提出期限</th><td>${formatDate(input.dueOn)}</td></tr>` : ""}</table>
 ${box ? `<p class="box">${escapeHtml(box)}</p>` : ""}
 <h2>注意事項</h2><ol class="notes">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ol>
+${kind === "problems" ? "" : contents}
 ${owner ? `<p class="copyright">© ${year.format(new Date(input.issuedOn))} ${escapeHtml(owner)}</p>` : ""}
 </div>`;
   };
