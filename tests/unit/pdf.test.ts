@@ -131,8 +131,18 @@ describe("PDF", () => {
   test("縮めても収まらないときは、切れたPDFを作らずに知らせる", async () => {
     const body = `$$\n${cells(60)}\n$$`;
     await expect(generatePdfs(withBody(body), ["problems"], async () => null)).rejects.toThrow(
-      "「D」の問題文に、用紙の幅に収まらない部分があります",
+      /「D」の問題文の「\\begin\{pmatrix\}.*…」の所に、用紙の幅に収まらない部分があります/,
     );
+  });
+
+  test("行の終わりに添字が来ても、はみ出しとみなさない", async () => {
+    // どれかの段落で、ちょうど添字の後で折り返す
+    const body = Array.from(
+      { length: 45 },
+      (_, i) => `${"あ".repeat(i + 1)}$C_\\varepsilon$${"い".repeat(45)}`,
+    );
+    const pdfs = await generatePdfs(withBody(body.join("\n\n")), ["problems"], async () => null);
+    expect(pdfs.problems.length).toBeGreaterThan(0);
   });
 
   const countPages = (pdf: Uint8Array) =>

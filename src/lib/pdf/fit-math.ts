@@ -3,11 +3,14 @@
  * 1. 少し長い別行の数式は縮める
  * 2. それでは小さくなりすぎるときは、= や + の後で改行する
  * 3. 行列のように改行できない数式は縮める
- * それでも収まらない問題の名前を返す。
+ * それでも収まらない問題の名前と、はみ出した所の書き出しを返す。
  */
 export function fitMath(): string[] {
   const SHRINK_FIRST = 0.8;
   const SMALLEST = 0.5;
+  // KaTeX は添字の右に見えない 2px の部品を置く。行の終わりに添字が来ると、見た目は
+  // 収まっていてもその分だけはみ出すので、端数の丸めの 1px と合わせて無視する
+  const INVISIBLE = 3;
   const overflowing: string[] = [];
   for (const section of document.querySelectorAll<HTMLElement>("section")) {
     for (const display of section.querySelectorAll<HTMLElement>(".katex-display")) {
@@ -38,9 +41,17 @@ export function fitMath(): string[] {
         math.style.fontSize = `${size * Math.max((room / widest) * 0.98, SMALLEST)}px`;
       }
     }
-    // 端数の丸めによる 1px の差は無視する
-    if (section.scrollWidth > section.clientWidth + 1) {
-      overflowing.push(section.dataset.label ?? "");
+    if (section.scrollWidth > section.clientWidth + INVISIBLE) {
+      const limit = section.getBoundingClientRect().right + INVISIBLE;
+      const element = [...section.querySelectorAll(".body *")].find(
+        (e) => !e.closest(".katex-mathml") && e.getBoundingClientRect().right > limit,
+      );
+      const source =
+        element?.closest(".katex")?.querySelector("annotation")?.textContent ??
+        element?.textContent ??
+        "";
+      const start = source.replace(/\s+/g, " ").trim().slice(0, 40);
+      overflowing.push(`${section.dataset.label ?? ""}${start && `の「${start}…」の所`}`);
     }
   }
   return overflowing;
