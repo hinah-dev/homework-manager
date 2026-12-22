@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
 import { formatDate, formatDay } from "@/lib/format";
-import { PDF_KIND_LABEL, PDF_KINDS } from "@/lib/pdf/document";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -25,13 +25,12 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
       </div>
       <section className="space-y-3">
         <h2 className="font-bold">PDFのダウンロード</h2>
-        <div className="flex flex-wrap gap-2">
-          {PDF_KINDS.map((kind) => (
-            <a key={kind} className="btn btn-main" href={`/api/pdfs/${id}/${kind}`}>
-              {PDF_KIND_LABEL[kind]}
-            </a>
-          ))}
-        </div>
+        {assignment.students.map((s) => (
+          <div key={s.id} className="space-y-1">
+            {assignment.students.length > 1 && <p>{s.name}</p>}
+            <PdfDownloads assignmentId={id} studentName={s.name} issuedAt={assignment.createdAt} />
+          </div>
+        ))}
         <p className="text-xs">後から問題を直しても、このPDFは作ったときの内容のままです。</p>
       </section>
       <section className="space-y-2">

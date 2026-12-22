@@ -32,7 +32,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         </div>
         <AssignmentTable
           assignments={assignments.filter((a) => a.students.some((s) => s.id === id))}
-          showProblems
+          studentName={student.data.display_name}
         />
       </section>
       <section className="space-y-3">

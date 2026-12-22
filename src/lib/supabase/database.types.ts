@@ -147,6 +147,7 @@ export type Database = {
           created_at: string;
           difficulty: number | null;
           id: string;
+          tags: string[];
           title: string;
           unit_id: string;
           updated_at: string;
@@ -158,6 +159,7 @@ export type Database = {
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          tags?: string[];
           title: string;
           unit_id: string;
           updated_at?: string;
@@ -168,6 +170,7 @@ export type Database = {
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          tags?: string[];
           title?: string;
           unit_id?: string;
           updated_at?: string;
@@ -347,6 +350,7 @@ export type Database = {
           p_id?: string;
           p_solution: string;
           p_subject: string;
+          p_tags?: string[];
           p_title: string;
           p_unit: string;
         };

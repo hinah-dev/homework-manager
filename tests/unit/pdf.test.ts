@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildPdfHtml, ContentError, type PdfInput } from "@/lib/pdf/document";
+import { pdfFileName } from "@/lib/pdf/file-name";
 import { generatePdfs } from "@/lib/pdf/generate";
 
 const image = "0b6f1c1e-3c55-4a7e-9d50-3f5e0c1f2a3b.png";
@@ -48,5 +49,32 @@ describe("PDF", () => {
 
   test("画像がなければ失敗する", async () => {
     await expect(generatePdfs(input, ["problems"], async () => null)).rejects.toThrow(image);
+  });
+
+  const cells = (columns: number) =>
+    `\\begin{pmatrix}${Array(columns).fill("x_{1}+y_{1}").join("&")}\\end{pmatrix}`;
+  const withBody = (body: string) => ({ ...input, problems: [{ title: "D", body, solution: "" }] });
+
+  test("用紙より長い数式は、幅に収める", async () => {
+    const long = Array(20).fill("a_1x\\sin x").join("+");
+    const body = `$$\n${long}\n$$\n\n$$\n${cells(14)}\n$$\n\n文中の $${long}$ と $${cells(12)}$`;
+    const pdfs = await generatePdfs(withBody(body), ["problems"], async () => null);
+    expect(pdfs.problems.length).toBeGreaterThan(0);
+  });
+
+  test("縮めても収まらないときは、切れたPDFを作らずに知らせる", async () => {
+    const body = `$$\n${cells(60)}\n$$`;
+    await expect(generatePdfs(withBody(body), ["problems"], async () => null)).rejects.toThrow(
+      "「D」の問題文に、用紙の幅に収まらない部分があります",
+    );
+  });
+
+  test("ファイル名は、日本時間の出題日と、使える文字だけにする", () => {
+    expect(pdfFileName("problems", "山田 太郎", "2026-12-21T15:30:00Z")).toBe(
+      "宿題_山田 太郎_2026-12-22出題.pdf",
+    );
+    expect(pdfFileName("solutions", "a/b", "2026-12-22T00:00:00Z")).toBe(
+      "宿題回答_a_b_2026-12-22出題.pdf",
+    );
   });
 });

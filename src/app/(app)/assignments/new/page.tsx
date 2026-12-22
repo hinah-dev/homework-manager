@@ -49,6 +49,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
       <h1 className="title">課題を作る</h1>
       <Composer
         key={`${student}-${from}`}
+        draftKey={source ? `from:${source.id}` : (studentIds[0] ?? "new")}
         students={students.map((s) => ({ id: s.id, name: s.display_name }))}
         problems={problems}
         issued={issued.map((i) => ({
@@ -57,7 +58,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
           lastIssuedAt: i.last_issued_at ?? "",
         }))}
         initial={{
-          title: source?.title ?? "",
+          title: null,
           studentIds: studentIds.filter((id) => active.has(id)),
           problemIds: source ? source.problems.map((p) => p.id).filter((id) => usable.has(id)) : [],
         }}

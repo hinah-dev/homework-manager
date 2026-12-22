@@ -10,6 +10,7 @@ export type ProblemInput = {
   body: string;
   solution: string;
   difficulty: number | null;
+  tags: string[];
 };
 
 type Result = { id: string } | { error: string };
@@ -27,6 +28,7 @@ export async function saveProblem(id: string | null, input: ProblemInput): Promi
     p_body: input.body,
     p_solution: input.solution,
     p_difficulty: input.difficulty ?? undefined,
+    p_tags: input.tags,
   });
   if (error) {
     console.error("save_problem", error);

@@ -1,5 +1,6 @@
 import "server-only";
 import { fetchAll, type Supabase } from "@/lib/supabase/server";
+import { rankTags } from "./filter";
 
 export type ProblemRow = {
   id: string;
@@ -8,6 +9,7 @@ export type ProblemRow = {
   title: string;
   body: string;
   difficulty: number | null;
+  tags: string[];
   archived: boolean;
   updatedAt: string;
 };
@@ -18,7 +20,7 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
     supabase
       .from("problems")
       .select(
-        "id, title, body_md, difficulty, archived_at, updated_at, units (name, subjects (name))",
+        "id, title, body_md, difficulty, tags, archived_at, updated_at, units (name, subjects (name))",
       )
       .order("id")
       .range(from, to),
@@ -31,6 +33,7 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
       title: r.title,
       body: r.body_md,
       difficulty: r.difficulty,
+      tags: r.tags,
       archived: r.archived_at !== null,
       updatedAt: r.updated_at,
     }))
@@ -48,4 +51,13 @@ export async function listUnits(supabase: Supabase) {
     supabase.from("units").select("name, subjects (name)").order("name").range(from, to),
   );
   return rows.map((r) => ({ subject: r.subjects.name, unit: r.name }));
+}
+
+/** 入力候補に出す、これまでに付けたタグ */
+export async function listTags(supabase: Supabase) {
+  return rankTags(
+    await fetchAll((from, to) =>
+      supabase.from("problems").select("tags").order("id").range(from, to),
+    ),
+  );
 }

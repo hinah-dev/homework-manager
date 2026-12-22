@@ -157,3 +157,18 @@ test("問題を上書きしても、科目や単元は重複しない", async ()
     .eq("subjects.name", "数学");
   expect(units.data).toHaveLength(1);
 });
+
+test("タグは空と重複を除き、付けた順に残る", async () => {
+  const { data: id } = await teacher
+    .rpc("save_problem", {
+      p_subject: "数学",
+      p_unit: "微分",
+      p_title: "タグ",
+      p_body: "",
+      p_solution: "",
+      p_tags: ["頻出", " 増減表 ", "", "頻出"],
+    })
+    .throwOnError();
+  const { data } = await teacher.from("problems").select("tags").eq("id", id).single();
+  expect(data?.tags).toEqual(["頻出", "増減表"]);
+});

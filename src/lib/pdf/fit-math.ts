@@ -1,0 +1,41 @@
+/**
+ * 用紙の幅を超える数式を、幅に収まるように直す。印刷用の Chromium の中で実行される。
+ * 1. 少し長い別行の数式は縮める
+ * 2. それでは小さくなりすぎるときは、= や + の後で改行する
+ * 3. 行列のように改行できない数式は縮める
+ * それでも収まらない問題の名前を返す。
+ */
+export function fitMath(): string[] {
+  const SHRINK_FIRST = 0.8;
+  const SMALLEST = 0.5;
+  const overflowing: string[] = [];
+  for (const section of document.querySelectorAll<HTMLElement>("section")) {
+    for (const display of section.querySelectorAll<HTMLElement>(".katex-display")) {
+      let ratio = display.clientWidth / display.scrollWidth;
+      if (ratio < SHRINK_FIRST) {
+        display.classList.add("wrap");
+        ratio = display.clientWidth / display.scrollWidth;
+      }
+      if (ratio < 1) display.style.fontSize = `${Math.max(ratio * 0.98, SMALLEST)}em`;
+    }
+    for (const math of section.querySelectorAll<HTMLElement>(".katex")) {
+      if (math.closest(".katex-display")) continue;
+      const block = math.closest<HTMLElement>("p, li, td, th, blockquote, .body")!;
+      const style = getComputedStyle(block);
+      const room =
+        block.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const widest = Math.max(
+        ...[...math.querySelectorAll(".base")].map((b) => b.getBoundingClientRect().width),
+      );
+      if (widest > room) {
+        const size = parseFloat(getComputedStyle(math).fontSize);
+        math.style.fontSize = `${size * Math.max((room / widest) * 0.98, SMALLEST)}px`;
+      }
+    }
+    // 端数の丸めによる 1px の差は無視する
+    if (section.scrollWidth > section.clientWidth + 1) {
+      overflowing.push(section.dataset.label ?? "");
+    }
+  }
+  return overflowing;
+}

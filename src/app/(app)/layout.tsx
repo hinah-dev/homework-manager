@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkSpinner } from "@/components/loading";
 import { logout } from "@/app/login/actions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,11 +17,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <header className="border-b border-black">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
           {isTeacher &&
             NAV.map(([href, label]) => (
               <Link key={href} href={href} className="font-bold hover:underline">
                 {label}
+                <LinkSpinner />
               </Link>
             ))}
           <form action={logout} className="ml-auto">

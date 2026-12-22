@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Spinner } from "@/components/loading";
 import { saveStudent } from "./actions";
 
 type Student = {
@@ -49,6 +50,7 @@ export function StudentForm({ student }: { student?: Student }) {
         </p>
       )}
       <button className="btn btn-main" disabled={pending}>
+        {pending && <Spinner />}
         {student ? "保存" : "登録"}
       </button>
     </form>

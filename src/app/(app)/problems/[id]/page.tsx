@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProblemEditor } from "@/features/problems/problem-editor";
-import { listUnits } from "@/features/problems/queries";
+import { listTags, listUnits } from "@/features/problems/queries";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -13,7 +13,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [problem, history, units] = await Promise.all([
+  const [problem, history, units, tags] = await Promise.all([
     supabase
       .from("problems")
       .select("*, units (name, subjects (name)), solutions (body_md)")
@@ -26,6 +26,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
       )
       .eq("problem_id", id),
     listUnits(supabase),
+    listTags(supabase),
   ]);
   if (problem.error) throw problem.error;
   if (history.error) throw history.error;
@@ -44,6 +45,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
           id={id}
           archived={p.archived_at !== null}
           units={units}
+          tags={tags}
           initial={{
             subject: p.units.subjects.name,
             unit: p.units.name,
@@ -51,6 +53,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
             body: p.body_md,
             solution: p.solutions?.body_md ?? "",
             difficulty: p.difficulty,
+            tags: p.tags,
           }}
         />
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Spinner } from "@/components/loading";
 import { login } from "./actions";
 
 export default function LoginPage() {
@@ -29,6 +30,7 @@ export default function LoginPage() {
           </p>
         )}
         <button className="btn btn-main w-full" disabled={pending}>
+          {pending && <Spinner />}
           ログイン
         </button>
       </form>

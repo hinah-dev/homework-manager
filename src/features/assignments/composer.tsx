@@ -3,30 +3,48 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Content } from "@/components/content/content";
-import { filterProblems } from "@/features/problems/filter";
+import { EMPTY_FILTER, filterProblems } from "@/features/problems/filter";
 import { FilterFields } from "@/features/problems/filter-fields";
 import type { ProblemRow } from "@/features/problems/queries";
+import { Loading, Spinner } from "@/components/loading";
+import { useDraft, useHydrated } from "@/lib/draft";
 import { formatDate } from "@/lib/format";
 import { createAssignment } from "./actions";
+import { downloadPdfs } from "./pdf-downloads";
 
 type Props = {
+  draftKey: string;
   students: { id: string; name: string }[];
   problems: ProblemRow[];
   issued: { studentId: string; problemId: string; lastIssuedAt: string }[];
-  initial: { title: string; studentIds: string[]; problemIds: string[] };
+  initial: { title: string | null; studentIds: string[]; problemIds: string[] };
 };
 
-export function Composer({ students, problems, issued, initial }: Props) {
+/** 例: 宿題（12月22日出題） */
+function defaultTitle() {
+  const [, month, day] = formatDate(new Date().toISOString()).split("/").map(Number);
+  return `宿題（${month}月${day}日出題）`;
+}
+
+export function Composer(props: Props) {
+  return useHydrated() ? <Form {...props} /> : <Loading />;
+}
+
+function Form({ draftKey, students, problems, issued, initial }: Props) {
   const router = useRouter();
-  const [studentIds, setStudentIds] = useState(initial.studentIds);
-  const [problemIds, setProblemIds] = useState(initial.problemIds);
-  const [title, setTitle] = useState(initial.title);
-  const [dueOn, setDueOn] = useState("");
-  const [onePerPage, setOnePerPage] = useState(false);
-  const [filter, setFilter] = useState({ subject: "", unit: "", q: "" });
+  const draft = useDraft(`assignment:${draftKey}`, { ...initial, dueOn: "", onePerPage: false });
+  const { dueOn, onePerPage } = draft.value;
+  // 書きかけている間に消えた生徒や、アーカイブした問題は外す
+  const studentIds = draft.value.studentIds.filter((id) => students.some((s) => s.id === id));
+  const problemIds = draft.value.problemIds.filter((id) => problems.some((p) => p.id === id));
+  // 名前を付けていなければ、作る日の日付を使う
+  const title = draft.value.title ?? defaultTitle();
+  const [filter, setFilter] = useState(EMPTY_FILTER);
   const [hideIssued, setHideIssued] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const setStudentIds = (studentIds: string[]) => draft.update({ studentIds });
+  const setProblemIds = (problemIds: string[]) => draft.update({ problemIds });
 
   const byId = new Map(problems.map((p) => [p.id, p]));
   const issuedTo = (problemId: string) =>
@@ -62,8 +80,18 @@ export function Composer({ students, problems, issued, initial }: Props) {
         error:
           "通信が途切れました。履歴に課題ができていないか確認してから、もう一度試してください。",
       }));
-      if ("error" in result) setError(result.error);
-      else router.push(`/assignments/${result.id}`);
+      if ("error" in result) return setError(result.error);
+      draft.discard();
+      // 生徒が1人なら、そのまま2つのファイルを保存する。失敗しても次の画面から保存できる
+      if (studentIds.length === 1) {
+        const studentName = students.find((s) => s.id === studentIds[0])!.name;
+        const issuedAt = new Date().toISOString();
+        await downloadPdfs({ assignmentId: result.id, studentName, issuedAt }, [
+          "problems",
+          "solutions",
+        ]).catch(() => {});
+      }
+      router.push(`/assignments/${result.id}`);
     });
   }
 
@@ -112,6 +140,7 @@ export function Composer({ students, problems, issued, initial }: Props) {
                   <span className="text-xs">
                     {p.subject} / {p.unit}
                     {p.difficulty && `　難易度${p.difficulty}`}
+                    {p.tags.length > 0 && `　${p.tags.join("、")}`}
                   </span>
                 </label>
                 {issuedTo(p.id).map((i) => (
@@ -143,8 +172,7 @@ export function Composer({ students, problems, issued, initial }: Props) {
           <input
             className="field"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="第1回　宿題"
+            onChange={(e) => draft.update({ title: e.target.value })}
             required
           />
         </label>
@@ -154,7 +182,7 @@ export function Composer({ students, problems, issued, initial }: Props) {
             className="field"
             type="date"
             value={dueOn}
-            onChange={(e) => setDueOn(e.target.value)}
+            onChange={(e) => draft.update({ dueOn: e.target.value })}
           />
         </label>
         <div>
@@ -203,10 +231,20 @@ export function Composer({ students, problems, issued, initial }: Props) {
           <input
             type="checkbox"
             checked={onePerPage}
-            onChange={(e) => setOnePerPage(e.target.checked)}
+            onChange={(e) => draft.update({ onePerPage: e.target.checked })}
           />
           1問ごとにページを変える
         </label>
+        {draft.dirty && !pending && (
+          <p className="text-xs">
+            {draft.failed
+              ? "選んだ内容をこの端末に残せません。移動すると消えます。"
+              : "選んだ内容はこの端末に残ります。"}
+            <button type="button" className="link ml-2 cursor-pointer" onClick={draft.discard}>
+              最初から選び直す
+            </button>
+          </p>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -216,6 +254,7 @@ export function Composer({ students, problems, issued, initial }: Props) {
           className="btn btn-main w-full"
           disabled={pending || !title.trim() || studentIds.length === 0 || problemIds.length === 0}
         >
+          {pending && <Spinner />}
           {pending ? "PDFを作っています…" : "PDFを作る"}
         </button>
       </form>
