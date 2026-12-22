@@ -44,7 +44,7 @@ test("違う型の問題を作るプロンプトに、今ある問題と難易�
   };
   const prompt = buildVarietyPrompt([problem], { units: [problem], tags: [] });
   expect(prompt).toContain(
-    "## No.3 留数\n科目: 数学、単元: 複素関数、難易度: 4、タグ: 編入\n積分を求めよ。",
+    "## No.3 留数\n科目: 数学、単元: 複素関数、難易度: 難関、タグ: 編入\n積分を求めよ。",
   );
 });
 

@@ -16,8 +16,8 @@ export async function saveStudent(
   const course = String(form.get("course") ?? "");
   const list = (field: string) => form.getAll(field).map(String).filter(Boolean);
   const lessons = String(form.get("weekly_lessons") ?? "").trim();
-  if (lessons !== "" && !(Number(lessons) >= 0 && Number(lessons) < 100)) {
-    return "週のコマ数は、0以上の数字で入力してください。";
+  if (lessons !== "" && !/^\d{1,2}$/.test(lessons)) {
+    return "週のコマ数は、0から99の整数で入力してください。";
   }
   const values = {
     display_name: name,

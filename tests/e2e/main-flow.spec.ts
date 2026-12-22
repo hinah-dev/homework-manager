@@ -226,7 +226,7 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
     );
   await page.getByRole("button", { name: "この問題に取り込む" }).click();
   await expect(page.getByText("動かせる図も1つ公開しました")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "解答" })).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "解答", exact: true })).toHaveValue(
     /^まず図を見る。\n\n\[動かせる図：図.*\]\(visual:.*\)\n\n次に解く。$/,
   );
   await expect(page.getByRole("listitem").filter({ hasText: `図${tag}` })).toContainText("公開中");
@@ -357,13 +357,13 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
   await page.getByLabel("名前", { exact: true }).fill(`生徒 ${tag}`);
   await page.getByLabel("編入コース").check();
   await page.getByLabel("担当科目（").fill("数学、物理");
-  await page.getByLabel("週のコマ数").fill("1.5");
+  await page.getByLabel("週のコマ数").fill("2");
   await page.getByLabel("志望校（").fill(`大学${tag}`);
   await page.getByLabel("目標（").fill(`80点${tag}`);
   // 最後の欄は、Enterを押さずに登録しても入る
   await page.getByRole("button", { name: "登録", exact: true }).click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
-  for (const text of ["数学、物理", "1.5", `大学${tag}`, `80点${tag}`]) {
+  for (const text of ["数学、物理", /^2$/, `大学${tag}`, `80点${tag}`]) {
     await expect(page.getByRole("definition").filter({ hasText: text })).toBeVisible();
   }
 

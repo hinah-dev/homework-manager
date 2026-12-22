@@ -1,6 +1,7 @@
 import type { ProblemInput } from "./actions";
 import { normalizeMath } from "@/components/content/math";
 import { visualRules } from "@/features/visuals/rules";
+import { DIFFICULTIES, difficultyName, parseDifficulty } from "./difficulty";
 import { isPresetTag, unique } from "./filter";
 
 /** 教師がプロンプトに足す指示 */
@@ -42,7 +43,7 @@ const OUTPUT_FORMAT = `全体を1つのコードブロックに入れ、コー�
 【題名】内容が分かる短い名前
 【科目】科目名
 【単元】単元名
-【難易度】1から5の整数（1が易しい、5が難しい）
+【難易度】${DIFFICULTIES.join("、")} のどれか1つ（左ほど易しい）
 【タグ】解法や特徴を表す短い言葉を2つから4つ、「、」で区切る
 【問題文】
 問題文
@@ -184,7 +185,7 @@ ${solution.trim() ? "- 元の解答を手本にし、方針の立て方、式変
 # 図の書き方
 ${FIGURE_RULES}
 ${requestSections(known)}
-# 元の問題（科目: ${subject}、単元: ${unit}${difficulty ? `、難易度: ${difficulty}` : ""}）
+# 元の問題（科目: ${subject}、単元: ${unit}${difficulty ? `、難易度: ${difficultyName(difficulty)}` : ""}）
 ${withoutImages(body)}
 ${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
 }
@@ -204,7 +205,7 @@ export function buildVarietyPrompt(problems: Existing[], known: Known): string {
 - 初めに、今ある問題の題材、問い方、解法を整理し、まだ扱っていない型を選ぶ。整理した内容は出力しない。
 - 今ある問題の数値や関数を変えただけの問題にしない。
 - 科目と、大きな分野は今ある問題に合わせる。その中で、題材、問い方（計算、証明、図示、応用など）、使う定理のどれかを変える。
-- 難易度の数字は、今ある問題の難易度と内容を基準にして付ける。難易度の指定がなければ、今ある問題に少ない難易度を選ぶ。
+- 難易度は、今ある問題の難易度と内容を基準にして付ける。難易度の指定がなければ、今ある問題に少ない難易度を選ぶ。
 - 答えがきれいな形になる数値を選び、解けることを確かめる。
 - この後「次」と送られたら、今ある問題とも、それまでに作った問題とも違う型の問題を、同じ形式で1問作る。
 
@@ -227,7 +228,7 @@ ${requestSections(known)}
 ${problems
   .map(
     (p) => `## No.${p.number} ${p.title}
-科目: ${p.subject}、単元: ${p.unit}、難易度: ${p.difficulty ?? "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}
+科目: ${p.subject}、単元: ${p.unit}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}
 ${withoutImages(p.body)}`,
   )
   .join("\n\n")}
@@ -267,8 +268,8 @@ export function parseAiOutput(text: string): Partial<ProblemInput> | null {
     const field = FIELDS[match[1] as keyof typeof FIELDS];
     if (!content) return;
     if (field === "difficulty") {
-      const n = Number(content.normalize("NFKC").match(/[1-5]/)?.[0]);
-      if (n) result.difficulty = n;
+      const level = parseDifficulty(content);
+      if (level) result.difficulty = level;
     } else if (field === "tags") {
       result.tags = unique(content.split(/[,、，\n]/).map((t) => t.trim())).filter(Boolean);
     } else if (field === "body" || field === "solution") {

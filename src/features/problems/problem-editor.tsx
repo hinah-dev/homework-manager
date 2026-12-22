@@ -5,6 +5,7 @@ import { useDeferredValue, useState, useTransition } from "react";
 import { Content } from "@/components/content/content";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
+import { DifficultyOptions } from "./difficulty";
 import { saveProblem, type ProblemInput } from "./actions";
 import { insertBlock } from "@/features/visuals/link";
 import { VisualPanel } from "@/features/visuals/visual-panel";
@@ -195,9 +196,7 @@ function Editor({
                 }
               >
                 <option value="">なし</option>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
+                <DifficultyOptions />
               </select>
             </label>
           </div>

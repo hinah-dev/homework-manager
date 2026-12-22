@@ -81,7 +81,7 @@ export function StudentForm({
             name="weekly_lessons"
             min={0}
             max={99}
-            step={0.5}
+            step={1}
             defaultValue={student?.weekly_lessons ?? ""}
           />
         </label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DifficultyOptions } from "./difficulty";
 import { groupTags, rankTags, unique, type ProblemFilter } from "./filter";
 import { TagChips } from "./tag-chips";
 
@@ -64,11 +65,7 @@ export function FilterFields({
           }
         >
           <option value="">すべての難易度</option>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <option key={n} value={n}>
-              難易度{n}
-            </option>
-          ))}
+          <DifficultyOptions />
         </select>
       </div>
       <TagChips label="用途" tags={groups.purposes} selected={value.tags} onToggle={toggle} />

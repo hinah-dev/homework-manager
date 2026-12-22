@@ -12,7 +12,7 @@ ${"```"}
 【題名】極値を求める
 【科目】数学
 【単元】微分
-【難易度】３
+【難易度】応用
 【タグ】増減表、合成関数, 増減表
 【問題文】
 関数 \(f(x)=x^2e^{-x}\) の極値を求めよ。
@@ -33,6 +33,12 @@ ${"```"}
     body: "関数 $f(x)=x^2e^{-x}$ の極値を求めよ。\n\n1. $f'(x)$ を求めよ。",
     solution: "$$\n\\begin{aligned} a &= b \\\\[2pt] &= c \\end{aligned}\n$$",
   });
+});
+
+test("難易度は、名前でも前の形式の数でも読み取る", () => {
+  const level = (text: string) => parseAiOutput(`【難易度】${text}`)?.difficulty;
+  expect(["基礎", "普通", "難関", "最難関", "３"].map(level)).toEqual([1, 2, 4, 5, 3]);
+  expect(level("不明")).toBeUndefined();
 });
 
 test("空の欄は取り込まず、形式が違えば null を返す", () => {
@@ -73,7 +79,7 @@ test("類題のプロンプトに元の問題と解答を入れ、画像は（�
     solution: "方針を述べる。",
   };
   const prompt = buildSimilarPrompt(original, { units: [], tags: [] });
-  expect(prompt).toContain("（科目: 数学、単元: 微分、難易度: 3）\n（図） の面積を求めよ。");
+  expect(prompt).toContain("（科目: 数学、単元: 微分、難易度: 応用）\n（図） の面積を求めよ。");
   expect(prompt).toContain("# 元の解答\n方針を述べる。");
   expect(buildSimilarPrompt({ ...original, solution: "" }, { units: [], tags: [] })).not.toContain(
     "元の解答",
