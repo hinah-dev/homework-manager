@@ -211,11 +211,12 @@ test("完全に消せるのはゴミ箱の問題だけで、出題の記録は�
     .in("id", [unused, issued])
     .throwOnError();
   const ids = [unused, active, issued];
+  await teacher.from("problems").update({ intent: "意図" }).in("id", ids).throwOnError();
   await outsider.rpc("purge_problems", { p_ids: ids });
   const read = async () => {
     const { data } = await admin
       .from("problems")
-      .select("id, title, body_md, purged_at, solutions (body_md)")
+      .select("id, title, body_md, intent, purged_at, solutions (body_md)")
       .in("id", ids);
     return new Map(data!.map((p) => [p.id, p]));
   };
@@ -224,8 +225,11 @@ test("完全に消せるのはゴミ箱の問題だけで、出題の記録は�
   await teacher.rpc("purge_problems", { p_ids: ids }).throwOnError();
   const after = await read();
   expect(after.has(unused)).toBe(false);
-  expect(after.get(active)?.body_md).toBe("本文");
-  expect(after.get(issued)).toMatchObject({ body_md: "", solutions: { body_md: "" } });
+  expect(after.get(active)).toMatchObject({ body_md: "本文", intent: "意図" });
+  expect(after.get(issued)).toMatchObject({
+    ...{ body_md: "", intent: "" },
+    solutions: { body_md: "" },
+  });
   expect(after.get(issued)?.title).toMatch(/^P1/);
   const { data: history } = await teacher
     .from("assignment_problems")
@@ -237,7 +241,8 @@ test("完全に消せるのはゴミ箱の問題だけで、出題の記録は�
 test("参考元を問題と一緒に保存し、学校を消すと年度も消える", async () => {
   const save = async (school: string, id?: string) => {
     const { data } = await teacher
-      .rpc("save_sourced_problem", {
+      .rpc("save_problem_with_intent", {
+        p_intent: " 意図 ",
         p_id: id,
         p_subject: "数学",
         p_unit: "微分",
@@ -251,18 +256,24 @@ test("参考元を問題と一緒に保存し、学校を消すと年度も消�
       .throwOnError();
     const { data: row } = await teacher
       .from("problems")
-      .select("id, source_school, source_year, adapted")
+      .select("id, source_school, source_year, adapted, intent")
       .eq("id", data as unknown as string)
       .single();
     return row!;
   };
   const saved = await save(" 東大 ");
-  expect(saved).toMatchObject({ source_school: "東大", source_year: 2026, adapted: true });
+  expect(saved).toMatchObject({
+    source_school: "東大",
+    source_year: 2026,
+    adapted: true,
+    intent: "意図",
+  });
   expect(await save("", saved.id)).toEqual({
     id: saved.id,
     source_school: "",
     source_year: null,
     adapted: false,
+    intent: "意図",
   });
 });
 

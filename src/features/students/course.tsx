@@ -1,4 +1,4 @@
-import { schoolName } from "@/features/problems/filter";
+import { tagLabel } from "@/features/problems/filter";
 
 export const COURSES = [
   {
@@ -28,7 +28,7 @@ export function StudentTags({ tags }: { tags: string[] }) {
     <span className="flex flex-wrap gap-1.5">
       {tags.map((tag) => (
         <span key={tag} className="badge badge-tag">
-          {schoolName(tag)}
+          {tagLabel(tag)}
         </span>
       ))}
     </span>

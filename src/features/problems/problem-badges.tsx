@@ -1,22 +1,45 @@
 import { difficultyName } from "./difficulty";
-import { schoolName } from "./filter";
+import { groupTags, tagLabel } from "./filter";
 import type { ProblemRow } from "./queries";
 import { sourceLabel } from "./source";
+import { subjectColor } from "./subject-color";
 
-/** 科目、単元、難易度、タグ */
+/** 一覧に出すタグの数。残りは数だけを出す */
+const MAX_TAGS = 3;
+
+/** 科目、単元、学年、用途を大きく出し、難易度やタグは小さくまとめる */
 export function ProblemBadges({ problem: p }: { problem: ProblemRow }) {
+  const { purposes, grades, schools, others } = groupTags(p.tags);
+  const details = [
+    p.difficulty && `難易度：${difficultyName(p.difficulty)}`,
+    ...schools.map((s) => `志望校：${tagLabel(s)}`),
+    others.length > 0 &&
+      `タグ：${others.slice(0, MAX_TAGS).join("、")}${
+        others.length > MAX_TAGS ? ` ほか${others.length - MAX_TAGS}個` : ""
+      }`,
+  ].filter(Boolean);
   return (
-    <span className="flex flex-wrap gap-1.5">
-      <span className="badge">
-        {p.subject} / {p.unit}
+    <span className="block space-y-1.5">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className={`fact text-white ${subjectColor(p.subject).badge}`}>{p.subject}</span>
+        <span className="fact border border-neutral-500">{p.unit}</span>
+        {grades.map((tag) => (
+          <span key={tag} className="fact bg-neutral-700 text-white">
+            {tagLabel(tag)}
+          </span>
+        ))}
+        {purposes.map((tag) => (
+          <span
+            key={tag}
+            className={`fact ${tag === "編入" ? "bg-violet-100 text-violet-800" : "bg-green-100 text-green-800"}`}
+          >
+            {tag}
+          </span>
+        ))}
+        {p.sourceSchool && <span className="badge badge-source">{sourceLabel(p)}</span>}
       </span>
-      {p.difficulty && <span className="badge">難易度：{difficultyName(p.difficulty)}</span>}
-      {p.sourceSchool && <span className="badge badge-source">{sourceLabel(p)}</span>}
-      {p.tags.map((tag) => (
-        <span key={tag} className="badge badge-tag">
-          {schoolName(tag)}
-        </span>
-      ))}
+      {details.length > 0 && <span className="hint block">{details.join("　")}</span>}
+      {p.intent && <span className="hint line-clamp-2">出題意図：{p.intent}</span>}
     </span>
   );
 }

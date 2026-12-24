@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { findFigurePlaceholder } from "@/components/content/figure-placeholder";
 import { buildPrompt, buildSimilarPrompt, parseAiOutput } from "@/features/problems/ai-import";
 
 test("AIの出力を、問題の各欄に分ける", () => {
@@ -34,6 +35,12 @@ test("難易度は、名前でも前の形式の数でも読み取る", () => {
   const level = (text: string) => parseAiOutput(`【難易度】${text}`)?.difficulty;
   expect(["基礎", "普通", "難関", "最難関", "３"].map(level)).toEqual([1, 2, 4, 5, 3]);
   expect(level("不明")).toBeUndefined();
+});
+
+test("描き直せなかった図の場所を見つける", () => {
+  expect(findFigurePlaceholder("前\n（図：回路の写真）\n後")).toBe("（図：回路の写真）");
+  expect(findFigurePlaceholder("右の（図）を見よ。")).toBe("（図）");
+  expect(findFigurePlaceholder("（図1）と（図形）")).toBeNull();
 });
 
 test("空の欄は取り込まず、形式が違えば null を返す", () => {
@@ -81,10 +88,13 @@ test("類題のプロンプトに元の問題と解答を入れ、画像は（�
     difficulty: 3,
     body: "![図](img:0b6f1c1e-3c55-4a7e-9d50-3f5e0c1f2a3b.png) の面積を求めよ。",
     solution: "方針を述べる。",
+    intent: "公式を選べるか",
   };
   const prompt = buildSimilarPrompt(original, { units: [], tags: [] });
   expect(prompt).toContain("（科目: 数学、単元: 微分、難易度: 応用）\n（図） の面積を求めよ。");
   expect(prompt).toContain("# 元の解答\n方針を述べる。");
+  expect(prompt).toContain("# 出題意図\n公式を選べるか");
+  expect(prompt).toContain("「（図）」は画像で、一緒に送る");
   expect(buildSimilarPrompt({ ...original, solution: "" }, { units: [], tags: [] })).not.toContain(
     "元の解答",
   );

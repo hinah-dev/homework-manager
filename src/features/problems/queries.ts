@@ -10,6 +10,8 @@ export type ProblemRow = ProblemSource & {
   unit: string;
   title: string;
   body: string;
+  /** 出題意図。PDFには載せない */
+  intent: string;
   difficulty: number | null;
   tags: string[];
   trashed: boolean;
@@ -23,7 +25,7 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
     supabase
       .from("problems")
       .select(
-        "id, number, title, body_md, difficulty, tags, source_school, source_year, adapted, archived_at, created_at, updated_at, units (name, subjects (name))",
+        "id, number, title, body_md, intent, difficulty, tags, source_school, source_year, adapted, archived_at, created_at, updated_at, units (name, subjects (name))",
       )
       .is("purged_at", null)
       .order("number")
@@ -36,6 +38,7 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
     unit: r.units.name,
     title: r.title,
     body: r.body_md,
+    intent: r.intent,
     difficulty: r.difficulty,
     tags: r.tags,
     sourceSchool: r.source_school,

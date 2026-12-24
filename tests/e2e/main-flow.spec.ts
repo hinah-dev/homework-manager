@@ -78,6 +78,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(image).toBeVisible();
   await saveProblem(page, second);
   await page.getByRole("link", { name: "問題管理", exact: true }).click();
+  await page.getByText("志望校とタグで絞り込む").click();
   await page.getByRole("button", { name: `タグ${tag}` }).click();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("編集途中です")).toHaveCount(0);
@@ -421,13 +422,27 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
   await page.getByLabel("参考元の年度").fill("2026");
   await expect(page.getByText("「東大 2026年 参考」と載ります")).toBeVisible();
   await page.getByLabel("改", { exact: true }).check();
+  await page.getByRole("button", { name: "3年", exact: true }).click();
+  await page.getByLabel("出題意図").fill(`意図 ${tag}`);
+  // 描き直せなかった図の場所には、貼り付けた画像が入る
+  await page.getByRole("textbox", { name: "問題文" }).fill("前\n（図：写真）\n後");
+  await expect(page.getByText("「（図：写真）」に図の画像が必要です。")).toBeVisible();
+  await page
+    .getByLabel("画像")
+    .first()
+    .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("textbox", { name: "問題文" })).toHaveValue(
+    /^前\n\n!\[図\]\(img:.*\)\n\n後$/,
+  );
+  await expect(page.getByText("図の画像が必要です。")).toHaveCount(0);
   await saveProblem(page, `参考 ${tag}`);
   await page.getByRole("link", { name: `参考 ${tag}` }).click();
   await expect(page.getByText("「東大 2026年 改」と載ります")).toBeVisible();
   await page.goto("/problems");
-  await expect(page.getByRole("listitem").filter({ hasText: `参考 ${tag}` })).toContainText(
-    "東大 2026年 改",
-  );
+  await page.getByRole("button", { name: "3年", exact: true }).click();
+  const row = page.getByRole("listitem").filter({ hasText: `参考 ${tag}` });
+  for (const text of ["東大 2026年 改", "3年", `意図 ${tag}`])
+    await expect(row).toContainText(text);
 });
 
 test("動かせる図を公開し、ログインしていない人がリンクから開く", async ({ page, browser }) => {

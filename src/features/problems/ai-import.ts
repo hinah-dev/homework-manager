@@ -11,7 +11,10 @@ type Requests = {
   visual?: boolean;
 };
 type Known = { units: { subject: string; unit: string }[]; tags: string[] } & Requests;
-type Original = Pick<ProblemInput, "subject" | "unit" | "difficulty" | "body" | "solution">;
+type Original = Pick<
+  ProblemInput,
+  "subject" | "unit" | "difficulty" | "intent" | "body" | "solution"
+>;
 
 const WRITING_RULES = `- 数式はLaTeXで書く。文中の数式は $x^2$ のように $ で囲む。
 - 別の行に置く数式は、$$ だけの行で上下をはさむ。
@@ -47,7 +50,7 @@ const OUTPUT_FORMAT = `全体を1つのコードブロックに入れ、コー�
 【科目】科目名
 【単元】単元名
 【難易度】${DIFFICULTIES.join("、")} のどれか1つ（左ほど易しい）
-【タグ】解法や特徴を表す短い言葉を2つから4つ、「、」で区切る
+【タグ】解法や特徴を表す短い言葉を1つか2つ、「、」で区切る。登録済みのタグに近いものがあれば、必ずそれを使う
 【問題文】
 問題文
 【解答】
@@ -73,6 +76,8 @@ const requestSections = ({ extra = "", visual = false }: Requests) =>
 ${extra.trim()}
 `
     : "");
+
+export const hasImage = (text: string) => /!\[[^\]]*\]\(img:/.test(text);
 
 /** 登録した画像は AI からは見えないので、図があることだけを伝える */
 export const withoutImages = (text: string) =>
@@ -119,7 +124,9 @@ ${knownSection(known)}
 
 # 問題文と解答の書き方
 ${WRITING_RULES}
-- 問題文にある図は書き起こさず、図の位置に「（図）」と書く。
+- 渡した問題や解答にある図は、省かずに、元と同じ位置へ入れる。
+  - グラフ、図形、回路図、力の図のように、線と文字で正確に描ける図は、SVGで描き直す。軸、目盛り、記号、数値、角度、向き、線のつながりを元の図と1つずつ照らし合わせ、ないものを足さない。表は、Markdownの表で書く。
+  - 写真や複雑な絵のように正確に描けない図と、値や形を読み取れない図は、推測で描かない。その位置に、それだけの行で「（図：何の図か）」と書く。後で画像を貼り付ける。
 - 問題の番号や配点は書かない。
 
 # 解答
@@ -137,13 +144,13 @@ ${requestSections(known)}`;
 
 /** 登録済みの問題と解答を手本に、類題を作ってもらう指示文 */
 export function buildSimilarPrompt(original: Original, known: Known): string {
-  const { subject, unit, difficulty, body, solution } = original;
+  const { subject, unit, difficulty, intent, body, solution } = original;
   return `下の「元の問題」の類題を1問作り、解答も付けて、下の形式で出力してください。
 
 # 類題の作り方
 - 元の問題と同じ考え方と解法を練習できるようにする。
 - 数値を変えるだけにせず、関数、設定、問い方のどれかも変える。
-- 難しさ、小問の数と流れは元の問題に合わせる。
+- 難しさ、小問の数と流れは元の問題に合わせる。${intent.trim() ? "\n- 「出題意図」にある力を、同じように試せる問題にする。" : ""}${hasImage(body + solution) ? "\n- 元の問題の「（図）」は画像で、一緒に送る。類題の図は、画像を写さずSVGで新しく描く。" : ""}
 - 答えがきれいな形になる数値を選び、解けることを確かめる。
 
 # 出力の形式
@@ -163,12 +170,12 @@ ${FIGURE_RULES}
 ${requestSections(known)}
 # 元の問題（科目: ${subject}、単元: ${unit}${difficulty ? `、難易度: ${difficultyName(difficulty)}` : ""}）
 ${withoutImages(body)}
-${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
+${intent.trim() ? `\n# 出題意図\n${intent.trim()}\n` : ""}${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
 }
 
 type Existing = Pick<
   ProblemInput,
-  "title" | "subject" | "unit" | "difficulty" | "tags" | "body"
+  "title" | "subject" | "unit" | "difficulty" | "intent" | "tags" | "body"
 > & {
   number: number;
 };
@@ -204,7 +211,7 @@ ${requestSections(known)}
 ${problems
   .map(
     (p) => `## No.${p.number} ${p.title}
-科目: ${p.subject}、単元: ${p.unit}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}
+科目: ${p.subject}、単元: ${p.unit}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}${p.intent.trim() ? `\n出題意図: ${p.intent.trim()}` : ""}
 ${withoutImages(p.body)}`,
   )
   .join("\n\n")}

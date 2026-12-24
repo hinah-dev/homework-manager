@@ -69,6 +69,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
               title: p.title,
               body: p.body_md,
               solution: p.solutions?.body_md ?? "",
+              intent: p.intent,
               difficulty: p.difficulty,
               tags: p.tags,
               sourceSchool: p.source_school,

@@ -25,6 +25,7 @@ const EMPTY: ProblemInput = {
   title: "",
   body: "",
   solution: "",
+  intent: "",
   difficulty: null,
   tags: [],
   sourceSchool: "",
@@ -223,6 +224,16 @@ function Editor({
           />
           <SourceField value={input} onChange={set} />
           <TagField value={input.tags} candidates={tags} onChange={(tags) => set({ tags })} />
+          <label className="block">
+            <span className="label">出題意図（自分用のメモ。生徒のPDFには載りません）</span>
+            <textarea
+              className="field"
+              rows={3}
+              placeholder="例: 置換積分を自分で選べるかを見る"
+              value={input.intent}
+              onChange={(e) => set({ intent: e.target.value })}
+            />
+          </label>
         </section>
 
         <ContentCard

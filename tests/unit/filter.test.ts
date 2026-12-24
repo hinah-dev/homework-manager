@@ -18,6 +18,7 @@ const problems = [
     unit: "微分",
     title: "極値",
     body: "関数の Max を求めよ",
+    intent: "符号の変化を見る",
     difficulty: 3,
     tags: ["増減表", "頻出"],
   },
@@ -29,6 +30,7 @@ const problems = [
     unit: "力学",
     title: "落下",
     body: "速さを求めよ",
+    intent: "",
     difficulty: null,
     tags: ["頻出"],
   },
@@ -41,6 +43,7 @@ test("キーワード、科目、単元、難易度、タグで絞り込む", ()
   expect(titles({ subject: "数学" })).toEqual(["極値"]);
   expect(titles({ unit: "力学" })).toEqual(["落下"]);
   expect(titles({ q: "求めよ max" })).toEqual(["極値"]);
+  expect(titles({ q: "符号" })).toEqual(["極値"]);
   expect(titles({ subject: "数学", q: "速さ" })).toEqual([]);
   expect(titles({ difficulty: 3 })).toEqual(["極値"]);
   expect(titles({ tags: ["頻出"] })).toEqual(["極値", "落下"]);
@@ -52,8 +55,11 @@ test("よく使うタグから並べる", () => {
 });
 
 test("志望校と用途を、そのほかのタグと分ける", () => {
-  const { purposes, schools, others } = groupTags(["頻出", "編入", "志望校：東京大学"]);
-  expect(purposes).toEqual(["編入", "定期試験"]);
+  const { purposes, grades, schools, others } = groupTags([
+    ...["頻出", "学年：3年", "編入", "志望校：東京大学"],
+  ]);
+  expect(purposes).toEqual(["編入"]);
+  expect(grades).toEqual(["学年：3年"]);
   expect(schools).toEqual(["志望校：東京大学"]);
   expect(others).toEqual(["頻出"]);
 });

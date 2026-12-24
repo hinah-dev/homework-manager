@@ -1,4 +1,4 @@
-import { schoolName } from "./filter";
+import { tagLabel } from "./filter";
 
 /** 押して選ぶタグの1行 */
 export function TagChips({
@@ -24,7 +24,7 @@ export function TagChips({
           aria-pressed={selected.includes(tag)}
           onClick={() => onToggle(tag)}
         >
-          {schoolName(tag)}
+          {tagLabel(tag)}
         </button>
       ))}
     </div>

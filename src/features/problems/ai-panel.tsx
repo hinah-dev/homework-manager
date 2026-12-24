@@ -5,7 +5,13 @@ import { Icon } from "@/components/icon";
 import { takeVisuals } from "@/features/visuals/prompt";
 import { createClient } from "@/lib/supabase/client";
 import type { ProblemInput } from "./actions";
-import { buildPrompt, buildSimilarPrompt, parseAiOutput, THEORY_FIRST } from "./ai-import";
+import {
+  buildPrompt,
+  buildSimilarPrompt,
+  hasImage,
+  parseAiOutput,
+  THEORY_FIRST,
+} from "./ai-import";
 
 const CLOSED_KEY = "ai-panel-closed";
 /** 特別な指示は、画面を移っても消えないよう、タブを閉じるまで残す */
@@ -182,7 +188,11 @@ export function AiPanel({
                       setSimilar(true);
                       void copy(
                         buildSimilarPrompt(input, known),
-                        "下の問題文と解答を入れたプロンプトをコピーしました。返ってきた文は「新しい問題として取り込む」で取り込んでください。この問題は変わりません。",
+                        `下の問題文と解答を入れたプロンプトをコピーしました。返ってきた文は「新しい問題として取り込む」で取り込んでください。この問題は変わりません。${
+                          hasImage(input.body + input.solution)
+                            ? "図の画像も、一緒にAIへ送ってください。"
+                            : ""
+                        }`,
                       );
                     }}
                   >

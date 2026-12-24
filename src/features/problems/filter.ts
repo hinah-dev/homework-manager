@@ -20,6 +20,7 @@ type Filterable = {
   unit: string;
   title: string;
   body: string;
+  intent: string;
   sourceSchool: string;
   sourceYear: number | null;
   difficulty: number | null;
@@ -31,7 +32,7 @@ export function filterProblems<T extends Filterable>(problems: T[], filter: Prob
   const words = filter.q.toLowerCase().split(/\s+/).filter(Boolean);
   return problems.filter((p) => {
     const text =
-      `No.${p.number}\n${p.title}\n${p.sourceSchool} ${p.sourceYear ?? ""}\n${p.body}`.toLowerCase();
+      `No.${p.number}\n${p.title}\n${p.sourceSchool} ${p.sourceYear ?? ""}\n${p.intent}\n${p.body}`.toLowerCase();
     return (
       words.every((w) => text.includes(w)) &&
       (!filter.subject || p.subject === filter.subject) &&
@@ -58,17 +59,25 @@ export const PURPOSE_TAGS = ["編入", "定期試験"];
 /** 志望校もタグとして保存する。例: 「志望校：東京大学」 */
 export const SCHOOL_PREFIX = "志望校：";
 
-export const schoolName = (tag: string) =>
-  tag.startsWith(SCHOOL_PREFIX) ? tag.slice(SCHOOL_PREFIX.length) : tag;
+/** 学年もタグとして保存する。例: 「学年：3年」 */
+const GRADE_PREFIX = "学年：";
+export const GRADE_TAGS = [1, 2, 3, 4, 5].map((n) => `${GRADE_PREFIX}${n}年`);
+
+/** 志望校と学年のタグから、頭に付けた種類の名前を外す */
+export const tagLabel = (tag: string) => {
+  const prefix = [SCHOOL_PREFIX, GRADE_PREFIX].find((p) => tag.startsWith(p)) ?? "";
+  return tag.slice(prefix.length);
+};
 
 /** 教師が付けるタグ */
 export const isPresetTag = (tag: string) =>
-  PURPOSE_TAGS.includes(tag) || tag.startsWith(SCHOOL_PREFIX);
+  [...PURPOSE_TAGS, ...GRADE_TAGS].includes(tag) || tag.startsWith(SCHOOL_PREFIX);
 
-/** 用途、志望校、そのほかに分ける */
+/** 用途、学年、志望校、そのほかに分ける */
 export function groupTags(tags: string[]) {
   return {
-    purposes: PURPOSE_TAGS,
+    purposes: PURPOSE_TAGS.filter((t) => tags.includes(t)),
+    grades: GRADE_TAGS.filter((t) => tags.includes(t)),
     schools: tags.filter((t) => t.startsWith(SCHOOL_PREFIX)),
     others: tags.filter((t) => !isPresetTag(t)),
   };

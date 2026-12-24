@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const MAX_CANDIDATES = 20;
+const MAX_CANDIDATES = 10;
 
 /** 入力するか候補を押して付ける。使ったものは、次から候補に出る */
 export function TagInput({
@@ -26,9 +26,8 @@ export function TagInput({
     setText("");
   };
   const query = text.trim().toLowerCase();
-  const shown = candidates
-    .filter((c) => !value.includes(c) && c.toLowerCase().includes(query))
-    .slice(0, MAX_CANDIDATES);
+  const matched = candidates.filter((c) => !value.includes(c) && c.toLowerCase().includes(query));
+  const shown = matched.slice(0, MAX_CANDIDATES);
   return (
     <div className="space-y-2.5">
       <label className="block">
@@ -94,6 +93,11 @@ export function TagInput({
               {tag}
             </button>
           ))}
+          {matched.length > shown.length && (
+            <span className="hint">
+              ほか{matched.length - shown.length}個（文字を入れると絞り込みます）
+            </span>
+          )}
         </div>
       )}
     </div>

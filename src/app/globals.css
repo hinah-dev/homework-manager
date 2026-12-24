@@ -61,6 +61,10 @@ body {
   .badge {
     @apply inline-block rounded bg-neutral-100 px-2 py-0.5 text-sm whitespace-nowrap;
   }
+  /* 問題の科目、単元、学年、用途 */
+  .fact {
+    @apply inline-block rounded px-2.5 py-0.5 text-base font-bold;
+  }
   .badge-tag {
     @apply bg-accent-soft text-accent-dark;
   }

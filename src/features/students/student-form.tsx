@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { flushSync } from "react-dom";
 import { Spinner } from "@/components/loading";
 import { TagInput } from "@/components/tag-input";
-import { groupTags, SCHOOL_PREFIX, schoolName } from "@/features/problems/filter";
+import { groupTags, SCHOOL_PREFIX, tagLabel } from "@/features/problems/filter";
 import { saveStudent } from "./actions";
 import { COURSES, courseBorder } from "./course";
 
@@ -88,8 +89,8 @@ export function StudentForm({
         <TagInput
           name="志望校"
           placeholder="例: 東京大学"
-          value={schools.map(schoolName)}
-          candidates={groupTags(candidates.tags).schools.map(schoolName)}
+          value={schools.map(tagLabel)}
+          candidates={groupTags(candidates.tags).schools.map(tagLabel)}
           onChange={(next) => setTags([...next.map((s) => SCHOOL_PREFIX + s), ...goals])}
         />
         <TagInput
@@ -115,7 +116,16 @@ export function StudentForm({
           {error}
         </p>
       )}
-      <button className="btn btn-main" disabled={pending}>
+      <button
+        className="btn btn-main"
+        disabled={pending}
+        // 押した時に入力欄の下の候補が動いてボタンがずれ、押せなくなるのを防ぐ。書きかけのタグは、離した時に確定させる
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          const focused = document.activeElement;
+          if (focused instanceof HTMLElement) flushSync(() => focused.blur());
+        }}
+      >
         {pending && <Spinner />}
         {student ? "保存" : "登録"}
       </button>

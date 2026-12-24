@@ -15,6 +15,7 @@ import { PurgeButton } from "./purge-button";
 import type { ProblemRow } from "./queries";
 import { sortProblems, type Sort } from "./sort";
 import { SortFields } from "./sort-fields";
+import { subjectColor } from "./subject-color";
 import { TrashButton } from "./trash-button";
 
 const DISCARD_WARNING = "まだ保存していない内容が消えます。元には戻せません。破棄しますか？";
@@ -133,7 +134,10 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
         {rows.map((p) => {
           const editing = drafts.includes(`problem:${p.id}`);
           return (
-            <li key={p.id} className={`card row-card ${editing ? "card-draft" : ""}`}>
+            <li
+              key={p.id}
+              className={`card row-card ${editing ? "card-draft" : ""} border-l-6 ${subjectColor(p.subject).border}`}
+            >
               <Link className="row-link" href={`/problems/${p.id}`}>
                 <span className="block text-lg font-bold">
                   <span className="mr-2 text-base font-normal text-neutral-600">No.{p.number}</span>

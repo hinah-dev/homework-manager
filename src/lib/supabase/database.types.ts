@@ -202,6 +202,7 @@ export type Database = {
           created_at: string;
           difficulty: number | null;
           id: string;
+          intent: string;
           number: number;
           purged_at: string | null;
           tags: string[];
@@ -219,6 +220,7 @@ export type Database = {
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          intent?: string;
           number?: never;
           purged_at?: string | null;
           tags?: string[];
@@ -235,6 +237,7 @@ export type Database = {
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          intent?: string;
           number?: never;
           purged_at?: string | null;
           tags?: string[];
@@ -522,6 +525,23 @@ export type Database = {
       };
       save_sourced_problem: {
         Args: {
+          p_adapted: boolean;
+          p_source_school: string;
+          p_source_year?: number;
+          p_body: string;
+          p_difficulty?: number;
+          p_id?: string;
+          p_solution: string;
+          p_subject: string;
+          p_tags?: string[];
+          p_title: string;
+          p_unit: string;
+        };
+        Returns: string;
+      };
+      save_problem_with_intent: {
+        Args: {
+          p_intent: string;
           p_adapted: boolean;
           p_source_school: string;
           p_source_year?: number;

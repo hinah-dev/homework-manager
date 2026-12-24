@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { findFigurePlaceholder } from "@/components/content/figure-placeholder";
 import { createClient } from "@/lib/supabase/client";
 
 const EXTENSION: Record<string, string> = {
@@ -58,10 +59,20 @@ export function MarkdownField({
       .storage.from("images")
       .upload(name, file, { contentType: file.type });
     if (error) return setStatus({ error: true, text: "画像を送れませんでした。" });
-    insert(`\n\n![図](img:${name})\n\n`);
+    const image = `![図](img:${name})`;
+    const el = textarea.current;
+    const target = el && findFigurePlaceholder(el.value);
+    if (el && target) {
+      const start = el.value.indexOf(target);
+      el.setRangeText(`\n\n${image}\n\n`, start, start + target.length, "end");
+      onChange(el.value.replace(/\n{3,}/g, "\n\n"));
+    } else {
+      insert(`\n\n${image}\n\n`);
+    }
     setStatus(null);
   }
 
+  const placeholder = findFigurePlaceholder(value);
   return (
     <div className="flex h-full flex-col">
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
@@ -94,6 +105,12 @@ export function MarkdownField({
           </span>
         )}
       </div>
+      {placeholder && (
+        <p role="status" className="notice mb-2 text-sm">
+          「{placeholder}
+          」に図の画像が必要です。図だけを切り取った画像を下の欄に貼り付けるか、「画像」から選ぶと、この場所に入ります。
+        </p>
+      )}
       <textarea
         ref={textarea}
         id={id}

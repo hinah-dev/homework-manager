@@ -10,6 +10,8 @@ export type ProblemInput = ProblemSource & {
   title: string;
   body: string;
   solution: string;
+  /** 出題意図。教師だけが見る */
+  intent: string;
   difficulty: number | null;
   tags: string[];
 };
@@ -25,7 +27,8 @@ export async function saveProblem(id: string | null, input: ProblemInput): Promi
     return { error: "参考元の年度は、2026のような西暦で入力してください。" };
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("save_sourced_problem", {
+  const { data, error } = await supabase.rpc("save_problem_with_intent", {
+    p_intent: input.intent,
     p_id: id ?? undefined,
     p_subject: input.subject,
     p_unit: input.unit,

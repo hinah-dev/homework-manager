@@ -1,7 +1,14 @@
 "use client";
 
 import { DifficultyOptions } from "./difficulty";
-import { groupTags, rankTags, unique, type ProblemFilter } from "./filter";
+import {
+  GRADE_TAGS,
+  groupTags,
+  PURPOSE_TAGS,
+  rankTags,
+  unique,
+  type ProblemFilter,
+} from "./filter";
 import { TagChips } from "./tag-chips";
 
 export function FilterFields({
@@ -17,6 +24,7 @@ export function FilterFields({
   const inSubject = problems.filter((p) => !value.subject || p.subject === value.subject);
   // 選択中のタグは、科目を変えて候補から外れても、外せるように残す
   const groups = groupTags(unique([...rankTags(inSubject), ...value.tags]));
+  const chosen = [...groups.schools, ...groups.others].filter((t) => value.tags.includes(t)).length;
   const toggle = (tag: string) =>
     onChange({
       ...value,
@@ -30,7 +38,7 @@ export function FilterFields({
           type="search"
           autoComplete="off"
           aria-label="キーワード"
-          placeholder="番号（No.1）、題名、参考元、問題文から探す"
+          placeholder="番号（No.1）、題名、出題意図、問題文から探す"
           value={value.q}
           onChange={(e) => onChange({ ...value, q: e.target.value })}
         />
@@ -68,9 +76,24 @@ export function FilterFields({
           <DifficultyOptions />
         </select>
       </div>
-      <TagChips label="用途" tags={groups.purposes} selected={value.tags} onToggle={toggle} />
-      <TagChips label="志望校" tags={groups.schools} selected={value.tags} onToggle={toggle} />
-      <TagChips label="タグ" tags={groups.others} selected={value.tags} onToggle={toggle} />
+      <TagChips label="用途" tags={PURPOSE_TAGS} selected={value.tags} onToggle={toggle} />
+      <TagChips label="学年" tags={GRADE_TAGS} selected={value.tags} onToggle={toggle} />
+      {(groups.schools.length > 0 || groups.others.length > 0) && (
+        <details>
+          <summary className="cursor-pointer text-sm text-accent">
+            志望校とタグで絞り込む{chosen > 0 && `（${chosen}個を選択中）`}
+          </summary>
+          <div className="mt-3 space-y-3">
+            <TagChips
+              label="志望校"
+              tags={groups.schools}
+              selected={value.tags}
+              onToggle={toggle}
+            />
+            <TagChips label="タグ" tags={groups.others} selected={value.tags} onToggle={toggle} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }
