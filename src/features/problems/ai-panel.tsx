@@ -12,7 +12,7 @@ import {
   parseAiOutput,
   THEORY_FIRST,
 } from "./ai-import";
-import type { Field } from "./math-fields";
+import type { Genre } from "./genres";
 
 const CLOSED_KEY = "ai-panel-closed";
 /** ①に書いた内容は、画面を移っても消えないよう、タブを閉じるまで残す */
@@ -20,14 +20,14 @@ const EXTRA_PREFIX = "ai-extra:";
 
 export function AiPanel({
   extraKey,
-  units,
+  genres,
   input,
   onImport,
   onImportAsNew,
 }: {
   /** ①に書いた内容を、問題ごとに分けて残すための名前 */
   extraKey: string;
-  units: Field[];
+  genres: Genre[];
   input: ProblemInput;
   onImport: (input: Partial<ProblemInput>) => void;
   onImportAsNew: (input: Partial<ProblemInput>) => void;
@@ -40,7 +40,7 @@ export function AiPanel({
   const [similar, setSimilar] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [visual, setVisual] = useState(false);
-  const known = { units, extra, visual };
+  const known = { genres, extra, visual };
   const prompt = buildPrompt(known);
   const hasBody = input.body.trim() !== "";
 

@@ -4,39 +4,37 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Content } from "@/components/content/content";
 import { ProblemBadges } from "@/features/problems/problem-badges";
-import { ProblemEditor } from "@/features/problems/problem-editor";
-import { listCandidates, listProblems, listUnits } from "@/features/problems/queries";
+import { DraftNotice } from "@/features/problems/draft-notice";
+import { getProblem } from "@/features/problems/queries";
+import { ShareButton } from "@/features/problems/share-button";
+import { TrashButton } from "@/features/problems/trash-button";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
-export const metadata: Metadata = { title: "問題の編集" };
+export const metadata: Metadata = { title: "問題のプレビュー" };
 
-export default async function ProblemPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string | string[] }>;
+};
+
+export default async function ProblemPage({ params, searchParams }: Props) {
+  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [problem, history, units, candidates, problems] = await Promise.all([
-    supabase
-      .from("problems")
-      .select("*, units (name, subjects (name)), solutions (body_md)")
-      .eq("id", id)
-      .maybeSingle(),
+  const [problem, history] = await Promise.all([
+    getProblem(supabase, id),
     supabase
       .from("assignment_problems")
       .select(
         "assignments (id, title, issued_on, archived_at, assignment_students (students (id, display_name)))",
       )
       .eq("problem_id", id),
-    listUnits(supabase),
-    listCandidates(supabase),
-    listProblems(supabase),
   ]);
-  if (problem.error) throw problem.error;
   if (history.error) throw history.error;
-  if (!problem.data) notFound();
-  const p = problem.data;
-  const row = problems.find((x) => x.id === id);
+  if (!problem) notFound();
+  const { row: p, solution, purgedAt } = problem;
   const issued = history.data
     .map((h) => h.assignments)
     .filter((a) => a.archived_at === null)
@@ -46,57 +44,68 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
     <div className="space-y-8">
       <div className="space-y-5">
         <BackLink href="/problems">問題の一覧</BackLink>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h1 className="title">
-            <span className="mr-3 text-lg font-normal text-neutral-600">No.{p.number}</span>
-            {p.purged_at || !row?.mine ? p.title : "問題の編集"}
-          </h1>
-          <p className="hint">
-            作成 {formatDateTime(p.created_at)}　更新 {formatDateTime(p.updated_at)}
+        {saved && (
+          <p role="status" className="text-accent">
+            「{p.title}」を保存しました。
           </p>
+        )}
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div>
+            <h1 className="title">
+              <span className="mr-3 text-lg font-normal text-neutral-600">No.{p.number}</span>
+              {p.title}
+            </h1>
+            <p className="hint">
+              作成 {formatDateTime(p.createdAt)}　更新 {formatDateTime(p.updatedAt)}
+            </p>
+          </div>
+          {p.mine && !purgedAt && (
+            <div className="flex flex-wrap items-center gap-3">
+              {!p.trashed && (
+                <>
+                  <ShareButton id={id} title={p.title} shared={p.shared} />
+                  <TrashButton id={id} title={p.title} trashed={false} />
+                </>
+              )}
+              <Link className="btn btn-main" href={`/problems/${id}/edit`}>
+                編集する
+              </Link>
+            </div>
+          )}
         </div>
-        {p.purged_at ? (
+        {purgedAt ? (
           <p className="notice">
-            この問題は {formatDateTime(p.purged_at)}{" "}
+            この問題は {formatDateTime(purgedAt)}{" "}
             に完全に削除しました。出したPDFは、下の宿題から開けます。
           </p>
-        ) : row && !row.mine ? (
+        ) : (
           <>
-            <section className="card space-y-3">
-              <ProblemBadges problem={row} />
-              <p>ほかの先生が作った問題です。宿題に使えますが、直せるのは作った先生だけです。</p>
+            {p.mine && <DraftNotice id={id} />}
+            {p.trashed && (
+              <div role="status" className="notice">
+                <span>この問題はゴミ箱に入っています。宿題を作る画面には出ません。</span>
+                {p.mine && <TrashButton id={id} title={p.title} trashed />}
+              </div>
+            )}
+            <section className="card space-y-3" aria-label="分類">
+              <ProblemBadges all problem={p} />
+              {!p.mine && (
+                <p>ほかの先生が作った問題です。宿題に使えますが、直せるのは作った先生だけです。</p>
+              )}
             </section>
             <section className="card space-y-4">
               <h2 className="card-title">問題文</h2>
-              <Content markdown={p.body_md} />
+              <Content markdown={p.body} />
             </section>
             <section className="card space-y-4">
               <h2 className="card-title">解答</h2>
-              <Content markdown={p.solutions?.body_md ?? ""} solution />
+              {solution.trim() ? (
+                <Content markdown={solution} solution />
+              ) : (
+                <p>解答は登録されていません。</p>
+              )}
             </section>
           </>
-        ) : (
-          <ProblemEditor
-            key={id}
-            id={id}
-            trashed={p.archived_at !== null}
-            shared={p.shared}
-            units={units}
-            tags={candidates.problemTags}
-            initial={{
-              subject: p.units.subjects.name,
-              unit: p.units.name,
-              title: p.title,
-              body: p.body_md,
-              solution: p.solutions?.body_md ?? "",
-              intent: p.intent,
-              difficulty: p.difficulty,
-              tags: p.tags,
-              sourceSchool: p.source_school,
-              sourceYear: p.source_year,
-              adapted: p.adapted,
-            }}
-          />
         )}
       </div>
       <section className="card space-y-3">

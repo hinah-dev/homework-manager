@@ -1,3 +1,4 @@
+import { splitGenres } from "@/features/problems/genres";
 import { expect, test } from "vitest";
 import { buildVarietyPrompt, parseAiOutput } from "@/features/problems/ai-import";
 import { insertBlock, visualIds, visualLink } from "@/features/visuals/link";
@@ -39,12 +40,12 @@ test("図のプロンプトに、説明する部分と、選んだ見せ方だ�
 
 test("違う型の問題を作るプロンプトに、今ある問題と難易度を入れる", () => {
   const problem = {
-    ...{ number: 3, title: "留数", subject: "数学", unit: "複素関数", difficulty: 4 },
+    ...{ number: 3, title: "留数", subject: "数学", genres: ["複素解析", "積分"], difficulty: 4 },
     ...{ tags: ["編入"], body: "積分を求めよ。", intent: "極の位数を見分ける" },
   };
-  const prompt = buildVarietyPrompt([problem], { units: [problem] });
+  const prompt = buildVarietyPrompt([problem], { genres: splitGenres([problem]) });
   expect(prompt).toContain(
-    "## No.3 留数\n科目: 数学、分野: 複素関数、難易度: 難関、タグ: 編入\n出題意図: 極の位数を見分ける\n積分を求めよ。",
+    "## No.3 留数\n科目: 数学、ジャンル: 複素解析、積分、難易度: 難関、タグ: 編入\n出題意図: 極の位数を見分ける\n積分を求めよ。",
   );
 });
 

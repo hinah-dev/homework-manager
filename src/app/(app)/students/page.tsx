@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { ViewTabs } from "@/components/view-tabs";
 import { unique } from "@/features/problems/filter";
-import { listCandidates, listUnits } from "@/features/problems/queries";
+import { listCandidates, listGenres } from "@/features/problems/queries";
 import { purgeStudents } from "@/features/students/actions";
 import { CourseBadge, COURSES, StudentTags } from "@/features/students/course";
 import { StudentActions } from "@/features/students/student-actions";
@@ -24,9 +24,9 @@ export default async function StudentsPage({ searchParams }: Props) {
   const { view } = await searchParams;
   const current = TABS.find((tab) => tab.view === view)?.view ?? "active";
   const supabase = await createClient();
-  const [candidates, units, students] = await Promise.all([
+  const [candidates, genres, students] = await Promise.all([
     listCandidates(supabase),
-    listUnits(supabase),
+    listGenres(supabase),
     fetchAll((from, to) =>
       supabase
         .from("students")
@@ -121,7 +121,7 @@ export default async function StudentsPage({ searchParams }: Props) {
           <div className="mt-4">
             <StudentForm
               candidates={{
-                subjects: unique([...candidates.teachingSubjects, ...units.map((u) => u.subject)]),
+                subjects: unique([...candidates.teachingSubjects, ...genres.map((g) => g.subject)]),
                 tags: candidates.studentTags,
               }}
             />

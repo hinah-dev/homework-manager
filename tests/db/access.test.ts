@@ -277,6 +277,27 @@ test("参考元を問題と一緒に保存し、学校を消すと年度も消�
   });
 });
 
+test("1問に複数のジャンルを付け、空と重複を除いて順に残す", async () => {
+  const save = async (genres: string[], id?: string) => {
+    const { data, error } = await teacher.rpc("save_problem_with_genres", {
+      ...{ p_id: id, p_genres: genres, p_subject: "数学", p_title: "ジャンル" },
+      ...{ p_intent: "", p_body: "", p_solution: "", p_source_school: "", p_adapted: false },
+    });
+    if (error) return error.code;
+    const { data: row } = await teacher
+      .from("problems")
+      .select("id, more_genres, units (name)")
+      .eq("id", data as unknown as string)
+      .single();
+    return row!;
+  };
+  const saved = await save([" 積分 ", "", "微分", "積分", "重積分"]);
+  expect(saved).toMatchObject({ units: { name: "積分" }, more_genres: ["微分", "重積分"] });
+  const { id } = saved as { id: string };
+  expect(await save(["微分"], id)).toMatchObject({ units: { name: "微分" }, more_genres: [] });
+  expect(await save(["", " "])).toBe("23514");
+});
+
 test("出した問題にだけ結果を付けられ、後から直して消せる", async () => {
   const results = () => teacher.from("assignment_results");
   const key = { assignment_id: assignment, student_id: student, problem_id: problems[0] };

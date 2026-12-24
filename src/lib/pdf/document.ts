@@ -128,7 +128,7 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
 <h1 class="title">${escapeHtml(input.title)}${suffix}</h1>
 <p class="meta">${input.dueOn ? `<span>提出期限　${formatDate(input.dueOn)}</span>` : ""}<span>氏名　${escapeHtml(input.studentName)}</span></p>
 </header>`;
-  // 題名や単元は表紙に載せず、番号だけにする
+  // 題名やジャンルは表紙に載せず、番号だけにする
   const contents = `<h2 id="contents">目次</h2><ul class="contents">${input.problems
     .map((_, i) => `<li><a href="#${solutionId(i)}">第${i + 1}問</a></li>`)
     .join("")}</ul>`;

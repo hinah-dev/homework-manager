@@ -18,23 +18,28 @@ async function login(page: Page, teacher: boolean) {
   return { email, password };
 }
 
-/** 問題を保存すると、一覧へ移る */
+/** 問題を保存すると、その問題のプレビューへ移る */
 async function saveProblem(page: Page, title: string) {
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByText(`「${title}」を保存しました。`)).toBeVisible();
-  await expect(page).toHaveURL(/\/problems\?saved=/);
+  await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}\?saved=1$/);
+}
+
+async function openEditor(page: Page) {
+  await page.getByRole("link", { name: "編集する", exact: true }).click();
+  await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}\/edit$/);
 }
 
 async function addProblem(page: Page, title: string, body: string, solution: string) {
   await page.goto("/problems/new");
   await page.getByLabel("題名").fill(title);
-  await page.getByLabel("科目", { exact: true }).fill("数学");
+  await page.getByRole("button", { name: "数学", exact: true }).click();
   await page.getByRole("button", { name: "微分", exact: true }).click();
+  await page.getByRole("button", { name: "積分", exact: true }).click();
   await page.getByRole("textbox", { name: "問題文", exact: true }).fill(body);
   await page.getByRole("textbox", { name: "解答", exact: true }).fill(solution);
   await saveProblem(page, title);
-  await page.getByRole("link", { name: title }).click();
-  await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}$/);
+  await openEditor(page);
 }
 
 /** 生徒が1人でもいると、登録の欄は閉じている */
@@ -86,8 +91,8 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   const subject = page.getByRole("group", { name: "科目" }).getByRole("button", { name: "数学" });
   await subject.click();
   await page
-    .getByRole("group", { name: "分野" })
-    .getByRole("button", { name: "微分", exact: true })
+    .getByRole("group", { name: "ジャンル" })
+    .getByRole("button", { name: "積分", exact: true })
     .click();
   await expect(
     page.getByRole("group", { name: "テクニック" }).getByRole("button", { name: `タグ${tag}` }),
@@ -171,7 +176,13 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
 
   // 編集画面でも、AIのプロンプトを使える
   await page.getByRole("link", { name: first }).click();
+  await openEditor(page);
   await expect(page.getByRole("button", { name: "この問題の類題を作る" })).toBeVisible();
+  // 長い編集画面から、いつでも上へ戻れる
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.getByRole("button", { name: "上へ戻る" }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.goBack();
   await page.goBack();
 
   // 次に選ぶとき、出題済みだと分かる
@@ -239,7 +250,7 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
   await expect(page.getByLabel("プロンプト", { exact: true })).toHaveValue(/【問題文】/);
   await page
     .getByLabel("AIの出力")
-    .fill(`【題名】${tag}\n【科目】数学\n【単元】微分\n【問題文】\n\\(x^2\\) を微分せよ。`);
+    .fill(`【題名】${tag}\n【科目】数学\n【ジャンル】微分\n【問題文】\n\\(x^2\\) を微分せよ。`);
   await page.getByRole("button", { name: "取り込む" }).click();
   await expect(page.getByLabel("題名")).toHaveValue(tag);
   await expect(page.getByRole("textbox", { name: "問題文", exact: true })).toHaveValue(
@@ -305,7 +316,12 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
     );
   await page.getByRole("button", { name: "新しい問題として取り込む" }).click();
   await expect(page.getByLabel("題名")).toHaveValue(`類題 ${tag}`);
-  await expect(page.getByLabel("科目", { exact: true })).toHaveValue("数学");
+  for (const name of ["数学", "微分", "積分"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  }
   await expect(page.getByRole("button", { name: "定期試験", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -347,6 +363,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
 
   // 編集の破棄
   await row("元").getByRole("link").click();
+  await openEditor(page);
   await page.getByLabel("題名").fill("書きかけ");
   await page.getByRole("button", { name: "変更を破棄する" }).click();
   await expect(page.getByLabel("題名")).toHaveValue(`元 ${tag}`);
@@ -463,7 +480,7 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
   );
   await expect(page.getByText("図の画像が必要です。")).toHaveCount(0);
   await saveProblem(page, `参考 ${tag}`);
-  await page.getByRole("link", { name: `参考 ${tag}` }).click();
+  await openEditor(page);
   await expect(page.getByText("「東大 2026年 改」と載ります")).toBeVisible();
   await page.goto("/problems");
   await page.getByRole("button", { name: "3年", exact: true }).click();
@@ -492,8 +509,7 @@ try { document.cookie; } catch { document.querySelector("#cookie").textContent =
   await page.getByRole("button", { name: "公開して解答に入れる" }).click();
   await expect(page.getByText("解答にリンクを入れました")).toBeVisible();
   await saveProblem(page, `図 ${tag}`);
-  await page.getByRole("link", { name: `図 ${tag}` }).click();
-  const link = page.getByRole("group", { name: "解答のプレビュー" }).getByRole("link");
+  const link = page.getByRole("main").getByRole("link", { name: /^動かせる図/ });
   await expect(link).toContainText(`動かせる図：傾き ${tag}`);
   const url = (await link.getAttribute("href"))!;
 
@@ -506,6 +522,7 @@ try { document.cookie; } catch { document.querySelector("#cookie").textContent =
   await expect(page.getByText("Cookieは読めない")).toBeVisible();
 
   await page.goBack();
+  await openEditor(page);
   await page.getByRole("button", { name: "公開をやめる" }).click();
   await expect(page.getByText("公開していません")).toBeVisible();
   expect((await student.reload())!.status()).toBe(404);

@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import type { ProblemInput } from "./actions";
 import { buildVarietyPrompt } from "./ai-import";
 import { EMPTY_FILTER, filterProblems } from "./filter";
+import { splitGenres } from "./genres";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
 import { ProblemBadges } from "./problem-badges";
@@ -36,7 +37,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   /** 絞り込んで見えている問題だけを、並んでいる順に入れる */
   function copyForAi() {
     const prompt = buildVarietyPrompt(rows, {
-      units: problems,
+      genres: splitGenres(problems),
     });
     navigator.clipboard.writeText(prompt).then(
       () =>
@@ -108,7 +109,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
         {!showTrash &&
           newDrafts.map((name) => {
             const draft = readDraft<ProblemInput>(newDraftKey(name));
-            const place = [draft?.subject, draft?.unit].filter(Boolean).join(" / ");
+            const place = [draft?.subject, ...(draft?.genres ?? [])].filter(Boolean).join(" / ");
             return (
               <li key={name} className="card card-draft row-card">
                 <Link className="row-link" href={newProblemUrl(name)}>
@@ -138,7 +139,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
               key={p.id}
               className={`card row-card ${editing ? "card-draft" : ""} border-l-6 ${subjectColor(p.subject).border}`}
             >
-              <Link className="row-link" href={`/problems/${p.id}`}>
+              <Link className="row-link" href={`/problems/${p.id}${editing ? "/edit" : ""}`}>
                 <span className="block text-lg font-bold">
                   <span className="mr-2 text-base font-normal text-neutral-600">No.{p.number}</span>
                   {p.title}
@@ -172,7 +173,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
                   )
                 )}
                 <span className={`font-bold ${editing ? "text-amber-900" : "text-accent"}`}>
-                  {editing ? "続きを編集" : p.trashed || !p.mine ? "見る" : "編集"}
+                  {editing ? "続きを編集" : "見る"}
                 </span>
               </span>
             </li>

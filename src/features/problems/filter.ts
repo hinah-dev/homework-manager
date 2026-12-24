@@ -1,7 +1,8 @@
 export type ProblemFilter = {
   q: string;
   subject: string;
-  unit: string;
+  /** 選んだどれかに当てはまる問題を残す */
+  genres: string[];
   difficulty: number | null;
   tags: string[];
   /** 自分の問題か、ほかの先生の問題だけにする */
@@ -11,7 +12,7 @@ export type ProblemFilter = {
 export const EMPTY_FILTER: ProblemFilter = {
   q: "",
   subject: "",
-  unit: "",
+  genres: [],
   difficulty: null,
   tags: [],
   author: "",
@@ -20,7 +21,7 @@ export const EMPTY_FILTER: ProblemFilter = {
 type Filterable = {
   number: number;
   subject: string;
-  unit: string;
+  genres: string[];
   title: string;
   body: string;
   intent: string;
@@ -42,7 +43,7 @@ export function filterProblems<T extends Filterable>(problems: T[], filter: Prob
       words.every((w) => text.includes(w)) &&
       (!filter.author || p.mine === (filter.author === "mine")) &&
       (!filter.subject || p.subject === filter.subject) &&
-      (!filter.unit || p.unit === filter.unit) &&
+      (filter.genres.length === 0 || filter.genres.some((g) => p.genres.includes(g))) &&
       (filter.difficulty === null || p.difficulty === filter.difficulty) &&
       filter.tags.every((t) => p.tags.includes(t))
     );

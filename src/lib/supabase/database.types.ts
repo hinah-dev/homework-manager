@@ -216,6 +216,7 @@ export type Database = {
           difficulty: number | null;
           id: string;
           intent: string;
+          more_genres: string[];
           number: number;
           purged_at: string | null;
           tags: string[];
@@ -236,6 +237,7 @@ export type Database = {
           difficulty?: number | null;
           id?: string;
           intent?: string;
+          more_genres?: string[];
           number?: never;
           purged_at?: string | null;
           tags?: string[];
@@ -255,6 +257,7 @@ export type Database = {
           difficulty?: number | null;
           id?: string;
           intent?: string;
+          more_genres?: string[];
           number?: never;
           purged_at?: string | null;
           tags?: string[];
@@ -594,6 +597,23 @@ export type Database = {
           p_tags?: string[];
           p_title: string;
           p_unit: string;
+        };
+        Returns: string;
+      };
+      save_problem_with_genres: {
+        Args: {
+          p_intent: string;
+          p_adapted: boolean;
+          p_source_school: string;
+          p_source_year?: number;
+          p_body: string;
+          p_difficulty?: number;
+          p_id?: string;
+          p_solution: string;
+          p_subject: string;
+          p_tags?: string[];
+          p_title: string;
+          p_genres: string[];
         };
         Returns: string;
       };

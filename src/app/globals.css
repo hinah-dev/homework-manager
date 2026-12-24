@@ -61,7 +61,7 @@ body {
   .badge {
     @apply inline-block rounded-full bg-neutral-100 px-2.5 py-0.5 text-sm whitespace-nowrap;
   }
-  /* 問題の科目、単元、学年、用途 */
+  /* 問題の科目とジャンル */
   .fact {
     @apply inline-block rounded-full px-3 py-0.5 text-base font-bold;
   }
@@ -101,6 +101,10 @@ body {
   }
   .chip {
     @apply cursor-pointer rounded-full border border-neutral-400 bg-white px-3 py-1 text-sm hover:bg-neutral-100 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white aria-[current=page]:border-accent aria-[current=page]:bg-accent aria-[current=page]:text-white;
+  }
+  /* 科目とジャンル */
+  .chip-large {
+    @apply rounded-lg px-4 py-2 text-base font-bold;
   }
   .chip-partial {
     @apply aria-pressed:border-amber-700 aria-pressed:bg-amber-700;

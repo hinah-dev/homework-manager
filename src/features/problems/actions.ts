@@ -6,7 +6,7 @@ import type { ProblemSource } from "./source";
 
 export type ProblemInput = ProblemSource & {
   subject: string;
-  unit: string;
+  genres: string[];
   title: string;
   body: string;
   solution: string;
@@ -19,19 +19,19 @@ export type ProblemInput = ProblemSource & {
 type Result = { id: string } | { error: string };
 
 export async function saveProblem(id: string | null, input: ProblemInput): Promise<Result> {
-  if (!input.subject.trim() || !input.unit.trim() || !input.title.trim()) {
-    return { error: "題名、科目、分野を入力してください。" };
+  if (!input.subject.trim() || input.genres.length === 0 || !input.title.trim()) {
+    return { error: "題名、科目、ジャンルを入れてしてください。" };
   }
   const year = input.sourceYear;
   if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2200)) {
     return { error: "参考元の年度は、2026のような西暦で入力してください。" };
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("save_problem_with_intent", {
+  const { data, error } = await supabase.rpc("save_problem_with_genres", {
     p_intent: input.intent,
     p_id: id ?? undefined,
     p_subject: input.subject,
-    p_unit: input.unit,
+    p_genres: input.genres,
     p_title: input.title,
     p_body: input.body,
     p_solution: input.solution,

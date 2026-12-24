@@ -6,7 +6,7 @@ import { AssignmentTable } from "@/features/assignments/assignment-table";
 import { listAssignments } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
 import { unique } from "@/features/problems/filter";
-import { listCandidates, listUnits } from "@/features/problems/queries";
+import { listCandidates, listGenres } from "@/features/problems/queries";
 import { CourseBadge, StudentTags } from "@/features/students/course";
 import { StudentActions } from "@/features/students/student-actions";
 import { StudentForm } from "@/features/students/student-form";
@@ -20,11 +20,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [student, assignments, candidates, units] = await Promise.all([
+  const [student, assignments, candidates, genres] = await Promise.all([
     supabase.from("students").select("*").eq("id", id).maybeSingle(),
     listAssignments(supabase),
     listCandidates(supabase),
-    listUnits(supabase),
+    listGenres(supabase),
   ]);
   if (student.error) throw student.error;
   if (!student.data) notFound();
@@ -106,7 +106,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             key={JSON.stringify(student.data)}
             student={student.data}
             candidates={{
-              subjects: unique([...candidates.teachingSubjects, ...units.map((u) => u.subject)]),
+              subjects: unique([...candidates.teachingSubjects, ...genres.map((g) => g.subject)]),
               tags: candidates.studentTags,
             }}
           />

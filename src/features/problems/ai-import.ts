@@ -3,7 +3,7 @@ import { normalizeMath } from "@/components/content/math";
 import { visualRules } from "@/features/visuals/rules";
 import { DIFFICULTIES, difficultyName, parseDifficulty } from "./difficulty";
 import { isPresetTag, unique } from "./filter";
-import { KIND_TAGS, MATH, MATH_FIELDS, type Field } from "./math-fields";
+import { APPLIED_MATH, APPLIED_TOPICS, KIND_TAGS, MATH, MATH_GENRES, type Genre } from "./genres";
 
 /** 教師がプロンプトに足す指示 */
 type Requests = {
@@ -11,10 +11,10 @@ type Requests = {
   /** 解答の途中に、動かせる図（HTML）を入れてもらうか */
   visual?: boolean;
 };
-type Known = { units: Field[] } & Requests;
+type Known = { genres: Genre[] } & Requests;
 type Original = Pick<
   ProblemInput,
-  "subject" | "unit" | "difficulty" | "intent" | "body" | "solution"
+  "subject" | "genres" | "difficulty" | "intent" | "body" | "solution"
 >;
 
 const WRITING_RULES = `- 数式はLaTeXで書く。文中の数式は $x^2$ のように $ で囲む。
@@ -51,7 +51,7 @@ const OUTPUT_FORMAT = `全体を、4つの \` で囲んだ1つのコードブロ
 \`\`\`\`
 【題名】解法か題材の名前だけの、できるだけ短い題名。例: 置換積分
 【科目】科目名
-【分野】分野名。下の「科目、分野、テクニック」に従う
+【ジャンル】下の「科目、ジャンル、テクニック」から、当てはまるものを「、」で区切って書く。主なものを初めに書く
 【難易度】${DIFFICULTIES.join("、")} のどれか1つ（左ほど易しい）
 【テクニック】「理論」か「計算」のどちらかと、解法や条件を表す短い言葉を1つか2つ、「、」で区切る。例: 計算、留数定理、実数aの場合分け
 【出題意図】この問題で試す力や、つまずきやすい所を1文か2文で
@@ -99,31 +99,39 @@ export const THEORY_FIRST = `【解答】は、問題の解き方だけでなく
 - 【図で見る】: 理論の意味が分かる図をSVGで1つ描き、図のどこを見ればよいかを書く。
 - 【解説】: 上の理論のどこを使うかを示しながら解く。`;
 
-/** 分野の行。付けたテクニックがあれば、括弧で並べる */
-const fieldLine = (unit: string, tags: string[]) =>
-  `  - ${unit}${tags.length > 0 ? `（${tags.join("、")}）` : ""}`;
+/** ジャンルの行。付けたテクニックがあれば、括弧で並べる */
+const genreLine = (genre: string, tags: string[]) =>
+  `  - ${genre}${tags.length > 0 ? `（${tags.join("、")}）` : ""}`;
 
-/** 科目、分野、テクニックの階層。教師が選ぶ用途と志望校は、AI に付けさせない */
-function knownSection({ units }: Known): string {
-  const techniques = (subject: string, unit: string) =>
-    unique(
-      units.filter((u) => u.subject === subject && u.unit === unit).flatMap((u) => u.tags),
-    ).filter((t) => !isPresetTag(t) && !KIND_TAGS.includes(t));
-  const others = unique(units.map((u) => u.subject).filter((s) => s !== MATH)).map(
+/** 科目、ジャンル、テクニックの階層。教師が選ぶ用途と志望校は、AI に付けさせない */
+function knownSection({ genres }: Known): string {
+  const lines = (subject: string, names: string[]) =>
+    names
+      .map((name) => {
+        const tags = genres
+          .filter((g) => g.subject === subject && g.genre === name)
+          .flatMap((g) => g.tags)
+          .filter((t) => !isPresetTag(t) && !KIND_TAGS.includes(t));
+        return genreLine(name, unique([...(name === APPLIED_MATH ? APPLIED_TOPICS : []), ...tags]));
+      })
+      .join("\n");
+  const others = unique(genres.map((g) => g.subject).filter((s) => s !== MATH)).map(
     (subject) =>
-      `- ${subject}\n${unique(units.filter((u) => u.subject === subject).map((u) => u.unit))
-        .map((unit) => fieldLine(unit, techniques(subject, unit)))
-        .join("\n")}`,
+      `- ${subject}\n${lines(
+        subject,
+        unique(genres.filter((g) => g.subject === subject).map((g) => g.genre)),
+      )}`,
   );
-  return `# 科目、分野、テクニック
-問題を「科目 → 分野 → テクニック」の順に分類してください。
-- 数学の分野は、下の${MATH_FIELDS.length}個から、解法の中心になるものを必ず1つだけ選び、同じ表記で書く。ここにない分野は作らない。
-- ほかの科目は、下に合う分野があれば同じ表記を使い、なければ「力学」のような短い名前を付ける。
-- 括弧の中は、その分野で登録済みのテクニック。近いものがあれば必ずそれを使い、なければ新しく付ける。分野と同じ名前は付けない。
+  return `# 科目、ジャンル、テクニック
+問題を「科目 → ジャンル → テクニック」の順に分類してください。
+- 数学のジャンルは、下の${MATH_GENRES.length}個から選び、同じ表記で書く。解くのに本質的に使うものだけを、多くても3つ選ぶ。ここにないジャンルは作らない。
+- ジャンルが${APPLIED_MATH}のときは、${APPLIED_TOPICS.map((t) => `「${t}」`).join("")}のうち当てはまるものを、必ず【テクニック】にも書く。
+- ほかの科目は、下に合うジャンルがあれば同じ表記を使い、なければ「力学」のような短い名前を付ける。
+- 括弧の中は、そのジャンルで登録済みのテクニック。近いものがあれば必ずそれを使い、なければ新しく付ける。ジャンルと同じ名前は付けない。
 - テクニックの「理論」は証明や意味の説明が中心の問題、「計算」は値や式を求めることが中心の問題に付ける。
 
 - ${MATH}
-${MATH_FIELDS.map((unit) => fieldLine(unit, techniques(MATH, unit))).join("\n")}${others.length > 0 ? `\n${others.join("\n")}` : ""}`;
+${[lines(MATH, MATH_GENRES), ...others].join("\n")}`;
 }
 
 /** ChatGPT や Claude に、問題の写真や文章と一緒に渡す指示文 */
@@ -158,7 +166,7 @@ ${requestSections(known)}`;
 
 /** 登録済みの問題と解答を手本に、類題を作ってもらう指示文 */
 export function buildSimilarPrompt(original: Original, known: Known): string {
-  const { subject, unit, difficulty, intent, body, solution } = original;
+  const { subject, genres, difficulty, intent, body, solution } = original;
   return `下の「元の問題」の類題を1問作り、解答も付けて、下の形式で出力してください。
 
 # 類題の作り方
@@ -182,14 +190,14 @@ ${solution.trim() ? "- 元の解答を手本にし、方針の立て方、式変
 # 図の書き方
 ${FIGURE_RULES}
 ${requestSections(known)}
-# 元の問題（科目: ${subject}、分野: ${unit}${difficulty ? `、難易度: ${difficultyName(difficulty)}` : ""}）
+# 元の問題（科目: ${subject}、ジャンル: ${genres.join("、")}${difficulty ? `、難易度: ${difficultyName(difficulty)}` : ""}）
 ${withoutImages(body)}
 ${intent.trim() ? `\n# 出題意図\n${intent.trim()}\n` : ""}${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
 }
 
 type Existing = Pick<
   ProblemInput,
-  "title" | "subject" | "unit" | "difficulty" | "intent" | "tags" | "body"
+  "title" | "subject" | "genres" | "difficulty" | "intent" | "tags" | "body"
 > & {
   number: number;
 };
@@ -201,7 +209,7 @@ export function buildVarietyPrompt(problems: Existing[], known: Known): string {
 # 新しい問題の作り方
 - 初めに、今ある問題の題材、問い方、解法を整理し、まだ扱っていない型を選ぶ。整理した内容は出力しない。
 - 今ある問題の数値や関数を変えただけの問題にしない。
-- 科目と分野は今ある問題に合わせる。その中で、題材、問い方（計算、証明、図示、応用など）、使う定理のどれかを変える。
+- 科目とジャンルは今ある問題に合わせる。その中で、題材、問い方（計算、証明、図示、応用など）、使う定理のどれかを変える。
 - 難易度は、今ある問題の難易度と内容を基準にして付ける。難易度の指定がなければ、今ある問題に少ない難易度を選ぶ。
 - 答えがきれいな形になる数値を選び、解けることを確かめる。
 - この後「次」と送られたら、今ある問題とも、それまでに作った問題とも違う型の問題を、同じ形式で1問作る。
@@ -225,7 +233,7 @@ ${requestSections(known)}
 ${problems
   .map(
     (p) => `## No.${p.number} ${p.title}
-科目: ${p.subject}、分野: ${p.unit}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}${p.intent.trim() ? `\n出題意図: ${p.intent.trim()}` : ""}
+科目: ${p.subject}、ジャンル: ${p.genres.join("、")}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}${p.intent.trim() ? `\n出題意図: ${p.intent.trim()}` : ""}
 ${withoutImages(p.body)}`,
   )
   .join("\n\n")}
@@ -235,9 +243,10 @@ ${withoutImages(p.body)}`,
 const FIELDS = {
   題名: "title",
   科目: "subject",
-  分野: "unit",
+  ジャンル: "genres",
   // 前の形式の見出し
-  単元: "unit",
+  分野: "genres",
+  単元: "genres",
   難易度: "difficulty",
   テクニック: "tags",
   タグ: "tags",
@@ -245,6 +254,9 @@ const FIELDS = {
   問題文: "body",
   解答: "solution",
 } as const;
+
+const splitNames = (text: string) =>
+  unique(text.split(/[,、，\n]/).map((name) => name.trim())).filter(Boolean);
 
 /**
  * 全体を囲むコードブロックの終わりと、その後の文を取り除く。
@@ -292,7 +304,10 @@ export function parseAiOutput(text: string): Partial<ProblemInput> | null {
       const level = parseDifficulty(content);
       if (level) result.difficulty = level;
     } else if (field === "tags") {
-      result.tags = unique(content.split(/[,、，\n]/).map((t) => t.trim())).filter(Boolean);
+      result.tags = splitNames(content);
+    } else if (field === "genres") {
+      // 「応用数学（ラプラス変換）」のように、内訳を括弧で添えてくることがある
+      result.genres = splitNames(content.replace(/[（(][^）)]*[）)]/g, ""));
     } else if (field === "intent") {
       result.intent = content;
     } else if (field === "body" || field === "solution") {

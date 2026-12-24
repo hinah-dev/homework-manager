@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { Icon } from "@/components/icon";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
 import { DIFFICULTIES } from "./difficulty";
@@ -10,8 +11,8 @@ import { VisualPanel } from "@/features/visuals/visual-panel";
 import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
 import { ContentCard, type ContentHandle } from "./content-card";
-import { FieldPicker } from "./field-picker";
-import type { Field } from "./math-fields";
+import { GenrePicker } from "./genre-picker";
+import type { Genre } from "./genres";
 import { newDraftKey, newProblemUrl } from "./new-draft";
 import { ShareButton } from "./share-button";
 import { sourceLabel } from "./source";
@@ -21,7 +22,7 @@ import { TrashButton } from "./trash-button";
 
 const EMPTY: ProblemInput = {
   subject: "",
-  unit: "",
+  genres: [],
   title: "",
   body: "",
   solution: "",
@@ -40,7 +41,7 @@ type Props = {
   initial?: ProblemInput;
   trashed?: boolean;
   shared?: boolean;
-  units: Field[];
+  genres: Genre[];
   tags: string[];
 };
 
@@ -54,7 +55,7 @@ function Editor({
   initial = EMPTY,
   trashed = false,
   shared = false,
-  units,
+  genres,
   tags,
 }: Props) {
   const router = useRouter();
@@ -87,10 +88,10 @@ function Editor({
 
   function importAsNew(parsed: Partial<ProblemInput>) {
     const name = crypto.randomUUID();
-    const { subject, unit, difficulty } = input;
+    const { subject, difficulty } = input;
     const { sourceSchool, sourceYear, adapted } = input;
     const patch = {
-      ...{ subject, unit, difficulty, tags: input.tags.filter(isPresetTag) },
+      ...{ subject, genres: input.genres, difficulty, tags: input.tags.filter(isPresetTag) },
       ...{ sourceSchool, sourceYear, adapted },
     };
     if (writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withOwnValues(parsed) })) {
@@ -115,7 +116,7 @@ function Editor({
     </button>
   );
 
-  /** 保存ボタンでは一覧へ移る。書きながら保存する Ctrl+S では、この画面に残る */
+  /** 保存ボタンではプレビューへ移る。書きながら保存する Ctrl+S では、この画面に残る */
   function save(stay = false) {
     if (pending) return;
     const sent = input;
@@ -126,11 +127,10 @@ function Editor({
       if ("error" in result) return setMessage({ error: true, text: result.error });
       draft.markSaved(sent);
       setMessage({ error: false, text: "保存しました。" });
-      const url = stay ? `/problems/${result.id}` : `/problems?saved=${result.id}`;
+      const url = stay ? `/problems/${result.id}/edit` : `/problems/${result.id}?saved=1`;
       // 移り終わるまで、ボタンに読み込み中と出す
       startSaving(() => {
-        if (!id) router.replace(url);
-        else if (!stay) router.push(url);
+        if (!id || !stay) router.replace(url);
       });
     });
   }
@@ -169,13 +169,13 @@ function Editor({
         )}
         <AiPanel
           extraKey={draftKey}
-          units={units}
+          genres={genres}
           input={input}
           onImport={importHere}
           onImportAsNew={importAsNew}
         />
         <section className="card space-y-5">
-          <h2 className="card-title">問題の情報</h2>
+          <h2 className="card-title">題名と分類</h2>
           <label className="block">
             <span className="label">題名（PDFには出ません）</span>
             <input
@@ -185,7 +185,10 @@ function Editor({
               required
             />
           </label>
-          <FieldPicker value={input} fields={units} tags={tags} onChange={set} />
+          <GenrePicker value={input} known={genres} tags={tags} onChange={set} />
+        </section>
+        <section className="card space-y-4">
+          <h2 className="card-title">難易度、用途など</h2>
           <TagChips
             label="難易度"
             tags={DIFFICULTIES}
@@ -257,6 +260,14 @@ function Editor({
             </span>
           )}
           <span className="ml-auto flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            >
+              <Icon name="up" />
+              上へ戻る
+            </button>
             {dirty && !draft.restored && discardButton}
             {id && !trashed && <ShareButton id={id} title={input.title} shared={shared} />}
             {id && !trashed && (

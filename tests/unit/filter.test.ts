@@ -6,7 +6,7 @@ import {
   rankTags,
   type ProblemFilter,
 } from "@/features/problems/filter";
-import { compareFields } from "@/features/problems/math-fields";
+import { compareGenres } from "@/features/problems/genres";
 import { sourceLabel } from "@/features/problems/source";
 import { sortProblems, type SortKey } from "@/features/problems/sort";
 
@@ -16,7 +16,7 @@ const problems = [
     sourceSchool: "",
     sourceYear: null,
     subject: "数学",
-    unit: "微分",
+    genres: ["微分", "積分"],
     title: "極値",
     body: "関数の Max を求めよ",
     intent: "符号の変化を見る",
@@ -29,7 +29,7 @@ const problems = [
     sourceSchool: "",
     sourceYear: null,
     subject: "物理",
-    unit: "力学",
+    genres: ["力学"],
     title: "落下",
     body: "速さを求めよ",
     intent: "",
@@ -41,10 +41,12 @@ const problems = [
 const titles = (filter: Partial<ProblemFilter>) =>
   filterProblems(problems, { ...EMPTY_FILTER, ...filter }).map((p) => p.title);
 
-test("キーワード、科目、分野、難易度、タグで絞り込む", () => {
+test("キーワード、科目、ジャンル、難易度、タグで絞り込む", () => {
   expect(titles({})).toEqual(["極値", "落下"]);
   expect(titles({ subject: "数学" })).toEqual(["極値"]);
-  expect(titles({ unit: "力学" })).toEqual(["落下"]);
+  expect(titles({ genres: ["力学"] })).toEqual(["落下"]);
+  expect(titles({ genres: ["積分"] })).toEqual(["極値"]);
+  expect(titles({ genres: ["積分", "力学"] })).toEqual(["極値", "落下"]);
   expect(titles({ q: "求めよ max" })).toEqual(["極値"]);
   expect(titles({ q: "符号" })).toEqual(["極値"]);
   expect(titles({ q: "太郎" })).toEqual(["落下"]);
@@ -77,7 +79,7 @@ test("昇順と降順に並べ、難易度のない問題は最後に置く", ()
     updatedAt: "2026-12-22T00:00:00Z",
     title: `問${number}`,
     subject: "数学",
-    unit: "微分",
+    genres: ["微分"],
     difficulty,
   });
   const rows = [row(2, 20, null), row(10, 21, 1), row(1, 22, 3)];
@@ -98,9 +100,9 @@ test("参考元の書き方", () => {
   expect(label("", 2026, true)).toBe("");
 });
 
-test("数学の分野は決めた順に並べ、ほかの分野はその後に置く", () => {
-  const sorted = ["線形代数", "確率統計", "微分", "基礎数学"].sort((a, b) =>
-    compareFields("数学", a, b),
+test("数学のジャンルは決めた順に並べ、ほかはその後に置く", () => {
+  const sorted = ["線形代数", "確率統計", "微分", "行列・行列式・行列の固有値"].sort((a, b) =>
+    compareGenres("数学", a, b),
   );
-  expect(sorted).toEqual(["基礎数学", "微分", "確率統計", "線形代数"]);
+  expect(sorted).toEqual(["微分", "行列・行列式・行列の固有値", "確率統計", "線形代数"]);
 });
