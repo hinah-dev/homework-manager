@@ -51,7 +51,7 @@ test("空の欄は取り込まず、形式が違えば null を返す", () => {
   expect(parseAiOutput("極値を求めよ。")).toBeNull();
 });
 
-test("プロンプトに、数学の10ジャンルと、登録済みのジャンルとテクニックを入れる", () => {
+test("プロンプトに、数学の11ジャンルと、登録済みのジャンルとテクニックを入れる", () => {
   const genres = [
     { subject: "数学", genre: "微分", tags: ["増減表", "編入", "計算", "志望校：東京大学"] },
     { subject: "数学", genre: "線形代数", tags: [] },
@@ -61,7 +61,7 @@ test("プロンプトに、数学の10ジャンルと、登録済みのジャン
     genres,
     extra: "理論から説明する",
   });
-  expect(MATH_GENRES).toHaveLength(10);
+  expect(MATH_GENRES).toHaveLength(11);
   expect(prompt).toContain("- 数学\n  - 微分（増減表）\n  - 積分\n");
   expect(prompt).toContain(
     "  - 応用数学（ベクトル解析、フーリエ級数・フーリエ変換、ラプラス変換）\n  - 確率統計\n- 物理\n  - 力学（摩擦）",

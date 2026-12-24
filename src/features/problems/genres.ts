@@ -7,6 +7,7 @@ export const APPLIED_MATH = "応用数学";
 export const MATH_GENRES = [
   "微分",
   "積分",
+  "級数",
   "偏微分",
   "重積分",
   "微分方程式",
