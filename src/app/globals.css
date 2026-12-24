@@ -104,7 +104,7 @@ body {
   }
   /* 科目とジャンル */
   .chip-large {
-    @apply rounded-lg px-4 py-2 text-base font-bold;
+    @apply px-4 py-2 text-base font-bold;
   }
   .chip-partial {
     @apply aria-pressed:border-amber-700 aria-pressed:bg-amber-700;
