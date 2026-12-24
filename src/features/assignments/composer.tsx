@@ -15,8 +15,15 @@ import { CourseBadge, courseBorder } from "@/features/students/course";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated } from "@/lib/draft";
 import { formatDate, today } from "@/lib/format";
+import { useSessionState } from "@/lib/session-state";
 import { saveAssignment } from "./actions";
 import { downloadPdfs } from "./pdf-downloads";
+
+const INITIAL_VIEW = {
+  filter: EMPTY_FILTER,
+  sort: { key: "updatedAt", descending: true } as Sort,
+  hideIssued: false,
+};
 
 type Props = {
   draftKey: string;
@@ -42,15 +49,19 @@ export function Composer(props: Props) {
 
 function Form({ draftKey, students, problems, named, issued, editing, initial }: Props) {
   const router = useRouter();
-  const draft = useDraft(`assignment:${draftKey}`, { dueOn: "", onePerPage: false, ...initial });
-  const { dueOn, onePerPage } = draft.value;
+  const draft = useDraft(`assignment:${draftKey}`, {
+    ...{ dueOn: "", onePerPage: false, withQuestions: true },
+    ...initial,
+  });
+  const { dueOn, onePerPage, withQuestions } = draft.value;
   // 書きかけている間に消えた生徒や、ゴミ箱に移した問題は外す
   const studentIds = draft.value.studentIds.filter((id) => students.some((s) => s.id === id));
   const problemIds = draft.value.problemIds.filter((id) => problems.some((p) => p.id === id));
   const issuedOn = draft.value.issuedOn ?? today();
-  const [filter, setFilter] = useState(EMPTY_FILTER);
-  const [sort, setSort] = useState<Sort>({ key: "updatedAt", descending: true });
-  const [hideIssued, setHideIssued] = useState(false);
+  const [{ filter, sort, hideIssued }, setView] = useSessionState(
+    `composer:${draftKey}`,
+    INITIAL_VIEW,
+  );
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState("");
   const [pending, startTransition] = useTransition();
@@ -93,6 +104,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
             studentId,
             problemIds,
             onePerPage,
+            withQuestions,
           },
           editing,
         ).catch(() => ({
@@ -163,13 +175,17 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
             <span className="step">2</span>
             問題を選ぶ
           </h2>
-          <FilterFields problems={problems} value={filter} onChange={setFilter} />
-          <SortFields value={sort} onChange={setSort} />
+          <FilterFields
+            problems={problems}
+            value={filter}
+            onChange={(filter) => setView({ filter })}
+          />
+          <SortFields value={sort} onChange={(sort) => setView({ sort })} />
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"
               checked={hideIssued}
-              onChange={(e) => setHideIssued(e.target.checked)}
+              onChange={(e) => setView({ hideIssued: e.target.checked })}
             />
             選んだ生徒に出したことのある問題を隠す
           </label>
@@ -286,6 +302,18 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
             })}
           </ol>
         </div>
+        <label className="flex items-start gap-1.5">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={withQuestions}
+            onChange={(e) => draft.update({ withQuestions: e.target.checked })}
+          />
+          <span>
+            解答のPDFに問題文も入れる
+            <span className="hint block">小問があれば、(1)の問題、(1)の解答の順に並びます。</span>
+          </span>
+        </label>
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"

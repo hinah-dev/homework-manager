@@ -1,6 +1,7 @@
 import { CONTENT_CSS } from "@/components/content/content-css";
 import { COPYRIGHT_NOTE, noteLines, withCommas, type Cover } from "./cover";
 import { hasContentError, renderMarkdown } from "@/components/content/render-markdown";
+import { renderWithQuestions } from "@/components/content/with-questions";
 
 export const PDF_KINDS = ["problems", "solutions", "both"] as const;
 export type PdfKind = (typeof PDF_KINDS)[number];
@@ -26,6 +27,8 @@ export type PdfInput = {
   problems: PdfProblem[];
   cover: Cover;
   onePerPage: boolean;
+  /** 解答だけの冊子に、問題文も入れるか */
+  withQuestions: boolean;
   /** 動かせる図のリンクに使う、このサイトのアドレス */
   siteUrl: string;
 };
@@ -96,17 +99,18 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
   const sections = (field: "body" | "solution") =>
     input.problems
       .map((p, i) => {
-        const html = renderMarkdown(p[field], {
-          solution: field === "solution",
-          imageBase: `${ASSET_ORIGIN}/images/`,
-          siteUrl: input.siteUrl,
-        });
-        if (hasContentError(html)) {
+        const options = { imageBase: `${ASSET_ORIGIN}/images/`, siteUrl: input.siteUrl };
+        const content = renderMarkdown(p[field], { ...options, solution: field === "solution" });
+        if (hasContentError(content)) {
           throw new ContentError(
             `「${p.title}」の${field === "body" ? "問題文" : "解答"}に、表示できない数式か画像があります。`,
           );
         }
-        const body = html || "<p>（解答は登録されていません。）</p>";
+        // 1つにまとめた冊子には前に問題があるので、解答だけの冊子に限る
+        const asked = field === "solution" && kind === "solutions" && input.withQuestions;
+        const body =
+          (asked ? renderWithQuestions(p.body, p.solution, options) : content) +
+          (content ? "" : "<p>（解答は登録されていません。）</p>");
         const source =
           field === "solution" && p.source
             ? `<span class="source">（${escapeHtml(p.source)}）</span>`

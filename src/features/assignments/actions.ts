@@ -18,6 +18,8 @@ export type AssignmentInput = {
   studentId: string;
   problemIds: string[];
   onePerPage: boolean;
+  /** 解答のPDFに問題文も入れるか */
+  withQuestions: boolean;
 };
 
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value));
@@ -78,6 +80,7 @@ export async function saveAssignment(
         dueOn: input.dueOn,
         cover,
         onePerPage: input.onePerPage,
+        withQuestions: input.withQuestions,
         siteUrl: (await headers()).get("origin") ?? "",
         problems: ordered.map((p) => ({
           title: p.title,

@@ -20,6 +20,11 @@ export const CONTENT_CSS = `
 .content li { margin-bottom: 2mm; padding-left: .2em; }
 .content img { display: block; max-width: 80%; max-height: 90mm; margin: 4mm auto; }
 .content svg.figure { display: block; width: 90mm; max-width: 100%; max-height: 80mm; margin: 4mm auto; break-inside: avoid; overflow: visible; font: 12px "Noto Serif JP", serif; }
+/* 解答に入れた問題文 */
+.content .question { margin: 4mm 0 3mm; padding: 2mm 3.5mm; border: .25mm solid #000; break-after: avoid; }
+.content .question > :first-child { margin-top: 0; }
+.content .question > :last-child, .content .question > ol > li:last-child, .content .question > ol > li > :last-child { margin-bottom: 0; }
+.content .question + h2 { margin-top: 4mm; padding-top: 0; border-top: 0; }
 .content p:has(> .visual) { text-indent: 0; }
 .content .visual { display: block; margin: 3mm 0; padding: 2mm 4mm; border: .25mm solid #000; break-inside: avoid; color: #000; font-size: 9pt; line-height: 1.7; text-align: left; text-decoration: none; }
 .content .visual b { font: 700 10.5pt/1.7 "Noto Sans JP", sans-serif; }

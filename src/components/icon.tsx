@@ -1,6 +1,7 @@
 // 線画のアイコン。paths は 24x24 の枠に描く
 const PATHS = {
   plus: "M12 5v14M5 12h14",
+  check: "M5 12l5 5L20 7",
   copy: "M9 9h10v11H9zM5 15V4h10",
   back: "M15 5l-7 7 7 7",
   up: "M6 15l6-6 6 6",

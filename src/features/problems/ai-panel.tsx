@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { formatDateTime } from "@/lib/format";
+import { visualIds } from "@/features/visuals/link";
 import { takeVisuals } from "@/features/visuals/prompt";
 import { createClient } from "@/lib/supabase/client";
 import type { ProblemInput } from "./actions";
@@ -12,30 +14,36 @@ import {
   parseAiOutput,
   THEORY_FIRST,
 } from "./ai-import";
+import { readOutput, removeOutput, saveOutput } from "./ai-output";
 import type { Genre } from "./genres";
 
+const REIMPORT_WARNING =
+  "下の欄が、AIの文の内容でもう一度置き換わります。取り込んだ後に直した所は消えます。取り込みますか？";
 const CLOSED_KEY = "ai-panel-closed";
 /** ①に書いた内容は、画面を移っても消えないよう、タブを閉じるまで残す */
 const EXTRA_PREFIX = "ai-extra:";
 
 export function AiPanel({
-  extraKey,
+  problemKey,
   genres,
   input,
   onImport,
   onImportAsNew,
 }: {
-  /** ①に書いた内容を、問題ごとに分けて残すための名前 */
-  extraKey: string;
+  /** ①に書いた内容と取り込んだ文を、問題ごとに分けて残すための名前 */
+  problemKey: string;
   genres: Genre[];
   input: ProblemInput;
   onImport: (input: Partial<ProblemInput>) => void;
-  onImportAsNew: (input: Partial<ProblemInput>) => void;
+  /** 取り込み先の下書きの名前を返す。取り込めなければ null */
+  onImportAsNew: (input: Partial<ProblemInput>) => string | null;
 }) {
   // 閉じたときだけ覚えておき、次も閉じたままにする
   const [open, setOpen] = useState(() => localStorage.getItem(CLOSED_KEY) === null);
-  const [extra, setExtra] = useState(() => sessionStorage.getItem(EXTRA_PREFIX + extraKey) ?? "");
-  const [output, setOutput] = useState("");
+  const [extra, setExtra] = useState(() => sessionStorage.getItem(EXTRA_PREFIX + problemKey) ?? "");
+  const [saved, setSaved] = useState(() => readOutput(problemKey));
+  const [output, setOutput] = useState(saved?.text ?? "");
+  const [failure, setFailure] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [similar, setSimilar] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
@@ -47,7 +55,7 @@ export function AiPanel({
   function changeExtra(value: string) {
     setExtra(value);
     try {
-      sessionStorage.setItem(EXTRA_PREFIX + extraKey, value);
+      sessionStorage.setItem(EXTRA_PREFIX + problemKey, value);
     } catch {
       // 残せなくても、この画面では使える
     }
@@ -63,36 +71,40 @@ export function AiPanel({
         }),
     );
 
-  async function load(accept: (input: Partial<ProblemInput>) => void) {
-    const { rest, visuals } = takeVisuals(output);
+  /** 欄の文が、取り込んだときのままか */
+  const imported = saved?.text === output ? saved : null;
+
+  async function load(asNew: boolean) {
+    if (imported && !asNew && !confirm(REIMPORT_WARNING)) return;
+    setFailure(null);
+    // この問題に取り込んだ文なら、登録済みの図を使う
+    const { rest, visuals } =
+      imported && !asNew ? { rest: imported.linked, visuals: [] } : takeVisuals(output);
     const parsed = parseAiOutput(rest);
     if (!parsed) {
-      return setMessage({
-        error: true,
-        text: "【題名】や【解答】の見出しが見つかりません。返ってきた文の全体を貼り付けてください。",
-      });
+      return setFailure(
+        "【題名】や【解答】の見出しが見つかりません。返ってきた文の全体を貼り付けてください。",
+      );
     }
     if (visuals.length > 0) {
       setLoading(true);
       const { error } = await createClient().from("visuals").insert(visuals);
       setLoading(false);
       if (error) {
-        return setMessage({
-          error: true,
-          text: "動かせる図を登録できなかったため、取り込みませんでした。もう一度押してください。",
-        });
+        return setFailure(
+          "動かせる図を登録できなかったため、取り込みませんでした。もう一度押してください。",
+        );
       }
     }
-    accept(parsed);
-    setOutput("");
-    setMessage({
-      error: false,
-      text: `取り込みました。AIの書き起こしと解答は間違うことがあるので、確かめてから保存してください。${
-        visuals.length > 0
-          ? `動かせる図も${visuals.length}つ公開しました。解答の欄の下にある「開く」で、動きを確かめてください。`
-          : ""
-      }`,
-    });
+    const next = { text: output, importedAt: new Date().toISOString(), linked: rest };
+    if (asNew) {
+      const key = onImportAsNew(parsed);
+      if (!key) return setFailure("この端末に下書きを残せないため、取り込めませんでした。");
+      return saveOutput(key, next);
+    }
+    onImport(parsed);
+    saveOutput(problemKey, next);
+    setSaved(next);
   }
 
   return (
@@ -225,29 +237,69 @@ export function AiPanel({
             aria-label="AIの出力"
             placeholder="ここに貼り付け"
             value={output}
-            onChange={(e) => setOutput(e.target.value)}
+            onChange={(e) => {
+              setOutput(e.target.value);
+              setFailure(null);
+            }}
           />
+          {imported && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded border-2 border-green-700 bg-green-50 p-3 text-green-900"
+            >
+              <Icon name="check" />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">取り込みました（{formatDateTime(imported.importedAt)}）</p>
+                <p className="text-sm">
+                  下の欄に入れました。AIの書き起こしと解答は間違うことがあるので、確かめてから保存してください。
+                  {visualIds(imported.linked).length > 0 &&
+                    `動かせる図も${visualIds(imported.linked).length}つ公開しました。解答の欄の下にある「開く」で、動きを確かめてください。`}
+                  貼り付けた文は、後で見返せるようこの端末に残ります。
+                </p>
+              </div>
+            </div>
+          )}
+          {failure && (
+            <p role="alert" className="text-red-700">
+              {failure}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className={`btn ${similar ? "" : "btn-main"}`}
+              className={`btn ${similar || imported ? "" : "btn-main"}`}
               disabled={loading || !output.trim()}
-              onClick={() => void load(onImport)}
+              onClick={() => void load(false)}
             >
-              {hasBody ? "この問題に取り込む" : "取り込む"}
+              {imported ? "もう一度取り込む" : hasBody ? "この問題に取り込む" : "取り込む"}
             </button>
             {hasBody && (
               <button
                 type="button"
                 className={`btn ${similar ? "btn-main" : ""}`}
                 disabled={loading || !output.trim()}
-                onClick={() => void load(onImportAsNew)}
+                onClick={() => void load(true)}
               >
                 新しい問題として取り込む
               </button>
             )}
+            {output && (
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={loading}
+                onClick={() => {
+                  setOutput("");
+                  setFailure(null);
+                  setSaved(null);
+                  removeOutput(problemKey);
+                }}
+              >
+                貼り付けた文を消す
+              </button>
+            )}
           </div>
-          {hasBody && (
+          {hasBody && !imported && (
             <p className="hint">
               「この問題に取り込む」を押すと、下の欄が取り込んだ内容に置き換わります。
             </p>

@@ -256,6 +256,9 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
   await expect(page.getByRole("textbox", { name: "問題文", exact: true })).toHaveValue(
     "$x^2$ を微分せよ。",
   );
+  // 貼り付けた文は残り、取り込んだ合図が出る。文を変えると合図は消える
+  await expect(page.getByLabel("AIの出力")).toHaveValue(new RegExp(tag));
+  await expect(page.getByText(/^取り込みました（/)).toBeVisible();
 
   // 解答の途中のHTMLは、その場所のリンクになる
   await page
@@ -271,6 +274,21 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
   );
   await expect(page.getByRole("listitem").filter({ hasText: `図${tag}` })).toContainText("公開中");
 
+  // 保存した後に編集画面を開いても、貼り付けた文が残っている。もう一度取り込んでも図は増えない
+  await saveProblem(page, tag);
+  await openEditor(page);
+  await expect(page.getByLabel("AIの出力")).toHaveValue(new RegExp(`<title>図${tag}`));
+  await expect(page.getByText(/^取り込みました（/)).toBeVisible();
+  const solution = page.getByRole("textbox", { name: "解答", exact: true });
+  const imported = await solution.inputValue();
+  await solution.fill("直した解答");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "もう一度取り込む" }).click();
+  await expect(solution).toHaveValue(imported);
+  await page.getByRole("button", { name: "貼り付けた文を消す" }).click();
+  await expect(page.getByLabel("AIの出力")).toHaveValue("");
+  await expect(page.getByText(/^取り込みました（/)).toHaveCount(0);
+
   await page.route("**/students*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue().catch(() => {});
@@ -280,6 +298,35 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
     page.getByText("読み込み中…").or(page.locator("header .spinner:visible")).first(),
   ).toBeVisible({ timeout: 1000 });
   await expect(page.getByRole("heading", { name: "生徒管理" })).toBeVisible();
+});
+
+test("一覧のまま問題文を見られ、問題を開いて戻っても絞り込みが残る", async ({ page }) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  await login(page, true);
+  await addProblem(page, `甲 ${tag}`, `甲の本文 ${tag}`, "略");
+  await page.getByRole("button", { name: "編入", exact: true }).click();
+  await saveProblem(page, `甲 ${tag}`);
+  await addProblem(page, `乙 ${tag}`, `乙の本文 ${tag}`, "略");
+  await page.getByRole("link", { name: "問題管理", exact: true }).click();
+
+  const row = (name: string) => page.getByRole("listitem").filter({ hasText: `${name} ${tag}` });
+  await expect(row("乙")).toBeVisible();
+  await page.getByRole("button", { name: "編入", exact: true }).click();
+  await expect(row("乙")).toHaveCount(0);
+  await page.getByRole("button", { name: `「甲 ${tag}」の問題文を見る` }).click();
+  await expect(row("甲")).toContainText(`甲の本文 ${tag}`);
+  await expect(page).toHaveURL(/\/problems$/);
+
+  await row("甲").getByRole("link").click();
+  await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}$/);
+  await page.goBack();
+  await expect(row("甲")).toContainText(`甲の本文 ${tag}`);
+  await expect(row("乙")).toHaveCount(0);
+  await page.reload();
+  await expect(row("甲")).toBeVisible();
+  await expect(row("乙")).toHaveCount(0);
+  await page.getByRole("button", { name: /リセット/ }).click();
+  await expect(row("乙")).toBeVisible();
 });
 
 test("教師として登録されていないアカウントには何も見せない", async ({ page }) => {
@@ -384,7 +431,8 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await row("元").getByRole("button", { name: "完全に削除" }).click();
   await expect(row("元")).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: /ゴミ箱を見る/ }).click();
+  // 読み込み直しても、ゴミ箱を見ているまま
+  await expect(page.getByRole("button", { name: "問題の一覧へ戻る" })).toBeVisible();
   await expect(row("元")).toHaveCount(0);
 });
 
@@ -654,7 +702,8 @@ test("Adminが先生を追加し、その先生は共有された問題だけを
   await other.getByRole("searchbox", { name: "キーワード" }).fill(tag);
   const row = other.getByRole("listitem").filter({ hasText: `共有 ${tag}` });
   await expect(row).toContainText(`作成：花子${tag}`);
-  await expect(row.getByRole("button")).toHaveCount(0);
+  // 押せるのは「問題文を見る」だけ
+  await expect(row.getByRole("button")).toHaveCount(1);
   await expect(other.getByText(`秘密 ${tag}`)).toHaveCount(0);
   await row.getByRole("link").click();
   await expect(other.getByText("共有の解答")).toBeVisible();

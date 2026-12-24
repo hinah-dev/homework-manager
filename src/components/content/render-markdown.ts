@@ -1,4 +1,4 @@
-import type { Element, Root } from "hast";
+import type { Element, Root, RootContent } from "hast";
 import rehypeKatex from "rehype-katex";
 import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
@@ -137,31 +137,38 @@ function rehypeGlueMath() {
   };
 }
 
+export type RenderOptions = { solution?: boolean; imageBase?: string; siteUrl?: string };
+
+/** Markdown と LaTeX を、HTML にする前の木にする。小問ごとに分けて使うときのため */
+export function renderTree(
+  markdown: string,
+  { solution = false, imageBase = "/api/images/", siteUrl = "" }: RenderOptions = {},
+): Root {
+  const source = normalizeFigures(normalizeReferences(normalizeMath(markdown)));
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkMath)
+    .use(remarkRehype)
+    .use(rehypeListKinds)
+    .use(rehypeFigures)
+    .use(rehypeCode)
+    .use(rehypeSafeUrls, { imageBase, siteUrl })
+    .use(rehypeKatex, katexOptions)
+    .use(rehypeGlueMath);
+  const text = normalizeOutline(solution ? normalizeParts(source) : source, solution);
+  return processor.runSync(processor.parse(text)) as Root;
+}
+
+export const stringifyNodes = (children: RootContent[]) =>
+  unified().use(rehypeStringify).stringify({ type: "root", children });
+
 /**
  * Markdown と LaTeX を HTML にする。画面のプレビューと PDF の両方がこれを使う。
  * 本文に書かれた生の HTML は出力しない。
  */
-export function renderMarkdown(
-  markdown: string,
-  { solution = false, imageBase = "/api/images/", siteUrl = "" } = {},
-): string {
-  const source = normalizeFigures(normalizeReferences(normalizeMath(markdown)));
-  return String(
-    unified()
-      .use(remarkParse)
-      .use(remarkGfm)
-      .use(remarkMath)
-      .use(remarkRehype)
-      .use(rehypeListKinds)
-      .use(rehypeFigures)
-      .use(rehypeCode)
-      .use(rehypeSafeUrls, { imageBase, siteUrl })
-      .use(rehypeKatex, katexOptions)
-      .use(rehypeGlueMath)
-      .use(rehypeStringify)
-      .processSync(normalizeOutline(solution ? normalizeParts(source) : source, solution)),
-  );
-}
+export const renderMarkdown = (markdown: string, options?: RenderOptions): string =>
+  stringifyNodes(renderTree(markdown, options).children);
 
 export function hasContentError(html: string) {
   return html.includes("katex-error") || html.includes("content-error");

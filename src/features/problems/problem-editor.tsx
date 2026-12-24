@@ -8,6 +8,7 @@ import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
 import { DIFFICULTIES } from "./difficulty";
 import { saveProblem, type ProblemInput } from "./actions";
 import { VisualPanel } from "@/features/visuals/visual-panel";
+import { moveOutput } from "./ai-output";
 import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
 import { ContentCard, type ContentHandle } from "./content-card";
@@ -86,7 +87,8 @@ function Editor({
       ...(input.intent.trim() && { intent: input.intent }),
     });
 
-  function importAsNew(parsed: Partial<ProblemInput>) {
+  /** 新しい問題の下書きにする。その下書きの名前を返し、作れなければ null */
+  function importAsNew(parsed: Partial<ProblemInput>): string | null {
     const name = crypto.randomUUID();
     const { subject, difficulty } = input;
     const { sourceSchool, sourceYear, adapted } = input;
@@ -94,11 +96,9 @@ function Editor({
       ...{ subject, genres: input.genres, difficulty, tags: input.tags.filter(isPresetTag) },
       ...{ sourceSchool, sourceYear, adapted },
     };
-    if (writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withOwnValues(parsed) })) {
-      router.push(newProblemUrl(name));
-    } else {
-      setMessage({ error: true, text: "この端末に下書きを残せないため、取り込めませんでした。" });
-    }
+    if (!writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withOwnValues(parsed) })) return null;
+    router.push(newProblemUrl(name));
+    return newDraftKey(name);
   }
 
   const discardButton = (
@@ -126,6 +126,7 @@ function Editor({
       }));
       if ("error" in result) return setMessage({ error: true, text: result.error });
       draft.markSaved(sent);
+      if (!id) moveOutput(draftKey, `problem:${result.id}`);
       setMessage({ error: false, text: "保存しました。" });
       const url = stay ? `/problems/${result.id}/edit` : `/problems/${result.id}?saved=1`;
       // 移り終わるまで、ボタンに読み込み中と出す
@@ -168,7 +169,7 @@ function Editor({
           </div>
         )}
         <AiPanel
-          extraKey={draftKey}
+          problemKey={draftKey}
           genres={genres}
           input={input}
           onImport={importHere}

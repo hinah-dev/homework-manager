@@ -10,6 +10,7 @@ const input: PdfInput = {
   studentName: "山田 <太郎>",
   dueOn: "2027-01-08",
   onePerPage: false,
+  withQuestions: false,
   siteUrl: "https://example.com",
   cover: DEFAULT_COVER,
   problems: [
@@ -33,6 +34,13 @@ describe("PDF", () => {
     expect(solutions).toContain("解答は登録されていません");
     expect(problems).toContain("第1回 &lt;宿題&gt;");
     expect(problems).toContain("2027年1月8日");
+  });
+
+  test("解答だけの冊子に、選べば問題文も入れる", () => {
+    const asked = { ...input, withQuestions: true };
+    expect(buildPdfHtml("solutions", asked)).toMatch(/class="question">[^]*を微分せよ。/);
+    expect(buildPdfHtml("solutions", asked)).toContain("解答は登録されていません");
+    expect(buildPdfHtml("both", asked)).toBe(buildPdfHtml("both", input));
   });
 
   test("問題の初めに題と氏名を入れ、解答だけの冊子では表紙に任せて省く", () => {

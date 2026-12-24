@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Content } from "@/components/content/content";
 import { Icon } from "@/components/icon";
 import { draftKeys, readDraft, removeDraft, useHydrated } from "@/lib/draft";
 import { formatDateTime } from "@/lib/format";
+import { useSessionState } from "@/lib/session-state";
 import type { ProblemInput } from "./actions";
 import { buildVarietyPrompt } from "./ai-import";
 import { EMPTY_FILTER, filterProblems } from "./filter";
@@ -20,12 +22,18 @@ import { SortFields } from "./sort-fields";
 import { subjectColor } from "./subject-color";
 import { TrashButton } from "./trash-button";
 
+/** 問題を開いて戻っても、同じ見え方にする */
+const INITIAL_VIEW = {
+  filter: EMPTY_FILTER,
+  sort: { key: "updatedAt", descending: true } as Sort,
+  showTrash: false,
+  /** 問題文を開いている問題 */
+  opened: [] as string[],
+};
 const DISCARD_WARNING = "まだ保存していない内容が消えます。元には戻せません。破棄しますか？";
 
 export function ProblemList({ problems }: { problems: ProblemRow[] }) {
-  const [filter, setFilter] = useState(EMPTY_FILTER);
-  const [sort, setSort] = useState<Sort>({ key: "updatedAt", descending: true });
-  const [showTrash, setShowTrash] = useState(false);
+  const [{ filter, sort, showTrash, opened }, setView] = useSessionState("problems", INITIAL_VIEW);
   const [copied, setCopied] = useState<{ error: boolean; text: string } | null>(null);
   const [, refresh] = useState(0);
   const drafts = useHydrated() ? draftKeys() : [];
@@ -62,7 +70,11 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   return (
     <div className="space-y-4">
       <div className="card">
-        <FilterFields problems={visible} value={filter} onChange={setFilter} />
+        <FilterFields
+          problems={visible}
+          value={filter}
+          onChange={(filter) => setView({ filter })}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-bold">
@@ -70,7 +82,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
           {rows.length}問
         </span>
         <span className="mr-auto">
-          <SortFields value={sort} onChange={setSort} />
+          <SortFields value={sort} onChange={(sort) => setView({ sort })} />
         </span>
         {!showTrash && rows.length > 0 && (
           <button type="button" className="btn btn-small" onClick={copyForAi}>
@@ -82,10 +94,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
         <button
           type="button"
           className="btn btn-small"
-          onClick={() => {
-            setFilter(EMPTY_FILTER);
-            setShowTrash(!showTrash);
-          }}
+          onClick={() => setView({ filter: EMPTY_FILTER, showTrash: !showTrash })}
         >
           <Icon name={showTrash ? "back" : "trash"} />
           {showTrash ? "問題の一覧へ戻る" : `ゴミ箱を見る（${trash.length}）`}
@@ -153,6 +162,22 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
                 更新 {formatDateTime(p.updatedAt)}
               </span>
               <span className="row-actions">
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  aria-expanded={opened.includes(p.id)}
+                  aria-label={`「${p.title}」の問題文を${opened.includes(p.id) ? "閉じる" : "見る"}`}
+                  onClick={() =>
+                    setView({
+                      opened: opened.includes(p.id)
+                        ? opened.filter((id) => id !== p.id)
+                        : [...opened, p.id],
+                    })
+                  }
+                >
+                  <Icon name={opened.includes(p.id) ? "up" : "down"} />
+                  {opened.includes(p.id) ? "問題文を閉じる" : "問題文を見る"}
+                </button>
                 {editing ? (
                   <button
                     type="button"
@@ -173,9 +198,14 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
                   )
                 )}
                 <span className={`font-bold ${editing ? "text-amber-900" : "text-accent"}`}>
-                  {editing ? "続きを編集" : "見る"}
+                  {editing ? "続きを編集" : "開く"}
                 </span>
               </span>
+              {opened.includes(p.id) && (
+                <div className="relative z-10 basis-full cursor-auto rounded border border-line bg-white p-5">
+                  <Content markdown={p.body} />
+                </div>
+              )}
             </li>
           );
         })}
