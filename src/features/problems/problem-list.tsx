@@ -14,6 +14,7 @@ import { ProblemBadges } from "./problem-badges";
 import { PurgeButton } from "./purge-button";
 import type { ProblemRow } from "./queries";
 import { sortProblems, type Sort } from "./sort";
+import { ShareButton } from "./share-button";
 import { SortFields } from "./sort-fields";
 import { subjectColor } from "./subject-color";
 import { TrashButton } from "./trash-button";
@@ -28,8 +29,8 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   const [, refresh] = useState(0);
   const drafts = useHydrated() ? draftKeys() : [];
   const newDrafts = drafts.flatMap((key) => newDraftName(key) ?? []);
-  const trash = problems.filter((p) => p.trashed);
-  const visible = problems.filter((p) => p.trashed === showTrash);
+  const trash = problems.filter((p) => p.trashed && p.mine);
+  const visible = showTrash ? trash : problems.filter((p) => !p.trashed);
   const rows = sortProblems(filterProblems(visible, filter), sort);
 
   /** 絞り込んで見えている問題だけを、並んでいる順に入れる */
@@ -161,13 +162,18 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
                     変更を破棄
                   </button>
                 ) : (
-                  <>
-                    <TrashButton small id={p.id} title={p.title} trashed={p.trashed} />
-                    {p.trashed && <PurgeButton ids={[p.id]} title={p.title} />}
-                  </>
+                  p.mine && (
+                    <>
+                      {!p.trashed && (
+                        <ShareButton small id={p.id} title={p.title} shared={p.shared} />
+                      )}
+                      <TrashButton small id={p.id} title={p.title} trashed={p.trashed} />
+                      {p.trashed && <PurgeButton ids={[p.id]} title={p.title} />}
+                    </>
+                  )
                 )}
                 <span className={`font-bold ${editing ? "text-amber-900" : "text-accent"}`}>
-                  {editing ? "続きを編集" : p.trashed ? "見る" : "編集"}
+                  {editing ? "続きを編集" : p.trashed || !p.mine ? "見る" : "編集"}
                 </span>
               </span>
             </li>

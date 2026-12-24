@@ -163,6 +163,7 @@ export type Database = {
       };
       assignments: {
         Row: {
+          owner_id: string;
           archived_at: string | null;
           closed_at: string | null;
           created_at: string;
@@ -173,6 +174,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
           archived_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
@@ -182,6 +184,7 @@ export type Database = {
           title: string;
         };
         Update: {
+          owner_id?: string;
           archived_at?: string | null;
           closed_at?: string | null;
           created_at?: string;
@@ -190,10 +193,20 @@ export type Database = {
           issued_on?: string;
           title?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "assignments_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
+        ];
       };
       problems: {
         Row: {
+          owner_id: string;
+          shared: boolean;
           adapted: boolean;
           source_school: string;
           source_year: number | null;
@@ -212,6 +225,8 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
+          shared?: boolean;
           adapted?: boolean;
           source_school?: string;
           source_year?: number | null;
@@ -229,6 +244,8 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          owner_id?: string;
+          shared?: boolean;
           adapted?: boolean;
           source_school?: string;
           source_year?: number | null;
@@ -246,6 +263,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "problems_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
           {
             foreignKeyName: "problems_unit_id_fkey";
             columns: ["unit_id"];
@@ -284,6 +308,7 @@ export type Database = {
       };
       students: {
         Row: {
+          owner_id: string;
           archived_at: string | null;
           tags: string[];
           teaching_subjects: string[];
@@ -298,6 +323,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
           archived_at?: string | null;
           tags?: string[];
           teaching_subjects?: string[];
@@ -311,6 +337,7 @@ export type Database = {
           memo?: string;
         };
         Update: {
+          owner_id?: string;
           archived_at?: string | null;
           tags?: string[];
           teaching_subjects?: string[];
@@ -323,7 +350,15 @@ export type Database = {
           is_active?: boolean;
           memo?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "students_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
+        ];
       };
       subjects: {
         Row: {
@@ -346,6 +381,8 @@ export type Database = {
       };
       teachers: {
         Row: {
+          is_admin: boolean;
+          disabled_at: string | null;
           contact_note: string | null;
           full_name: string;
           problem_notes: string | null;
@@ -355,6 +392,8 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          is_admin?: boolean;
+          disabled_at?: string | null;
           contact_note?: string | null;
           full_name?: string;
           problem_notes?: string | null;
@@ -363,6 +402,8 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          is_admin?: boolean;
+          disabled_at?: string | null;
           contact_note?: string | null;
           full_name?: string;
           problem_notes?: string | null;
@@ -404,6 +445,7 @@ export type Database = {
       };
       visuals: {
         Row: {
+          owner_id: string;
           created_at: string;
           html: string;
           id: string;
@@ -413,6 +455,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
           created_at?: string;
           html: string;
           id?: string;
@@ -421,6 +464,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          owner_id?: string;
           created_at?: string;
           html?: string;
           id?: string;
@@ -428,7 +472,15 @@ export type Database = {
           title?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "visuals_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
+        ];
       };
     };
     Views: {
@@ -482,6 +534,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
       delete_assignments: { Args: { p_ids: string[] }; Returns: string[] };
       delete_student: { Args: { p_id: string }; Returns: string[] };
@@ -509,6 +562,7 @@ export type Database = {
         Returns: string[];
       };
       published_visual: { Args: { p_id: string }; Returns: string | null };
+      purge_own_problems: { Args: { p_ids: string[] }; Returns: undefined };
       purge_problems: { Args: { p_ids: string[] }; Returns: undefined };
       save_problem: {
         Args: {
@@ -522,6 +576,10 @@ export type Database = {
           p_unit: string;
         };
         Returns: string;
+      };
+      set_teacher_disabled: {
+        Args: { p_user_id: string; p_disabled: boolean };
+        Returns: undefined;
       };
       save_sourced_problem: {
         Args: {

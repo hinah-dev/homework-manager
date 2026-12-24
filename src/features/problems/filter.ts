@@ -4,6 +4,8 @@ export type ProblemFilter = {
   unit: string;
   difficulty: number | null;
   tags: string[];
+  /** 自分の問題か、ほかの先生の問題だけにする */
+  author: "" | "mine" | "others";
 };
 
 export const EMPTY_FILTER: ProblemFilter = {
@@ -12,6 +14,7 @@ export const EMPTY_FILTER: ProblemFilter = {
   unit: "",
   difficulty: null,
   tags: [],
+  author: "",
 };
 
 type Filterable = {
@@ -25,6 +28,8 @@ type Filterable = {
   sourceYear: number | null;
   difficulty: number | null;
   tags: string[];
+  mine: boolean;
+  author: string;
 };
 
 /** タグを複数選んだときは、すべて付いている問題だけを残す */
@@ -32,9 +37,10 @@ export function filterProblems<T extends Filterable>(problems: T[], filter: Prob
   const words = filter.q.toLowerCase().split(/\s+/).filter(Boolean);
   return problems.filter((p) => {
     const text =
-      `No.${p.number}\n${p.title}\n${p.sourceSchool} ${p.sourceYear ?? ""}\n${p.intent}\n${p.body}`.toLowerCase();
+      `No.${p.number}\n${p.title}\n${p.sourceSchool} ${p.sourceYear ?? ""}\n${p.mine ? "" : p.author}\n${p.intent}\n${p.body}`.toLowerCase();
     return (
       words.every((w) => text.includes(w)) &&
+      (!filter.author || p.mine === (filter.author === "mine")) &&
       (!filter.subject || p.subject === filter.subject) &&
       (!filter.unit || p.unit === filter.unit) &&
       (filter.difficulty === null || p.difficulty === filter.difficulty) &&

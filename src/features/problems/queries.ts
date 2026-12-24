@@ -1,5 +1,5 @@
 import "server-only";
-import { fetchAll, type Supabase } from "@/lib/supabase/server";
+import { currentUserId, fetchAll, type Supabase } from "@/lib/supabase/server";
 import { rankTags, SCHOOL_PREFIX, unique } from "./filter";
 import type { ProblemSource } from "./source";
 
@@ -15,17 +15,23 @@ export type ProblemRow = ProblemSource & {
   difficulty: number | null;
   tags: string[];
   trashed: boolean;
+  /** 自分が作った問題か。ほかの先生の問題は、見て宿題に使うことだけができる */
+  mine: boolean;
+  shared: boolean;
+  /** 作った先生の名前 */
+  author: string;
   createdAt: string;
   updatedAt: string;
 };
 
-/** 番号順の全問題。ゴミ箱の問題を含み、完全に消した問題は除く */
+/** 番号順の、自分の問題とほかの先生が共有した問題。ゴミ箱の問題を含み、完全に消した問題は除く */
 export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
+  const me = await currentUserId(supabase);
   const rows = await fetchAll((from, to) =>
     supabase
       .from("problems")
       .select(
-        "id, number, title, body_md, intent, difficulty, tags, source_school, source_year, adapted, archived_at, created_at, updated_at, units (name, subjects (name))",
+        "id, number, title, body_md, intent, difficulty, tags, source_school, source_year, adapted, archived_at, created_at, updated_at, units (name, subjects (name)), owner_id, shared, teachers (full_name)",
       )
       .is("purged_at", null)
       .order("number")
@@ -45,6 +51,9 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
     sourceYear: r.source_year,
     adapted: r.adapted,
     trashed: r.archived_at !== null,
+    mine: r.owner_id === me,
+    shared: r.shared,
+    author: r.teachers.full_name,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }));

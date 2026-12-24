@@ -11,11 +11,10 @@ const input: PdfInput = {
   dueOn: "2027-01-08",
   onePerPage: false,
   siteUrl: "https://example.com",
-  issuedOn: "2027-01-01",
-  cover: { ...DEFAULT_COVER, fullName: "教師 <花子>" },
+  cover: DEFAULT_COVER,
   problems: [
-    { title: "A", source: "", body: "$x^2$ を微分せよ。", solution: "$2x$" },
-    { title: "B", source: "", body: `![図](img:${image})`, solution: "" },
+    { title: "A", source: "", author: "教師 <花子>", body: "$x^2$ を微分せよ。", solution: "$2x$" },
+    { title: "B", source: "", author: "", body: `![図](img:${image})`, solution: "" },
   ],
 };
 
@@ -51,20 +50,25 @@ describe("PDF", () => {
       buildPdfHtml(kind, value).match(/<div class="cover">[^]*?<\/div>/)![0];
     const problems = cover("problems");
     expect(problems).toContain(DEFAULT_COVER.contactNote);
-    expect(problems).toContain("著作権は教師 &lt;花子&gt;に属します");
-    expect(problems).toContain("© 2027 教師 &lt;花子&gt;");
+    expect(problems).toContain("著作権は，各問題の作成者に帰属します");
     // 解答を渡した後なので、連絡のお願いは要らない
     expect(cover("solutions")).not.toContain(DEFAULT_COVER.contactNote);
     expect(cover("solutions")).toContain(`<p class="box">${DEFAULT_COVER.questionNote}</p>`);
     expect(problems).not.toContain(DEFAULT_COVER.questionNote);
     expect(buildPdfHtml("both", input).match(/class="cover"/g)).toHaveLength(1);
-    const unnamed = { ...input, cover: { ...DEFAULT_COVER, fullName: "" } };
-    expect(cover("problems", unnamed)).toContain("著作権で保護されています");
-    expect(cover("problems", unnamed)).not.toMatch(/属します|©/);
     const edited = { ...input, cover: { ...input.cover, problemNotes: "一、二\n三" } };
     expect(cover("problems", edited)).toContain("<li>一，二</li><li>三</li>");
     // 期限を決めていなければ、欄ごと出さない
     expect(cover("problems", { ...input, dueOn: null })).not.toContain("提出期限");
+  });
+
+  test("作成者の名前を、表紙でなく、問題と解答の各問に載せる", () => {
+    for (const kind of ["problems", "solutions"] as const) {
+      const [cover, main] = buildPdfHtml(kind, input).split("<header>");
+      expect(cover).not.toContain("花子");
+      expect(main).toMatch(/第1問<span class="author">作成：教師 &lt;花子&gt;<\/span><\/h2>/);
+      expect(main).toContain("第2問</h2>");
+    }
   });
 
   test("解答の表紙に、各問の解答へ移る目次を載せ、解答から戻れるようにする", async () => {
@@ -86,7 +90,7 @@ describe("PDF", () => {
   test("参考元を解答だけに載せる", () => {
     const problems = [{ ...input.problems[0], source: "東大 2026年 参考" }, input.problems[1]];
     const solutions = buildPdfHtml("solutions", { ...input, problems });
-    expect(solutions).toContain('第1問<span class="source">（東大 2026年 参考）</span></h2>');
+    expect(solutions).toContain('第1問<span class="source">（東大 2026年 参考）</span>');
     expect(solutions).toContain("第2問</h2>");
     expect(buildPdfHtml("problems", { ...input, problems })).not.toContain("東大");
   });
@@ -94,7 +98,7 @@ describe("PDF", () => {
   test("数式に誤りがあれば、どの問題かを知らせる", () => {
     const broken = {
       ...input,
-      problems: [{ title: "C", source: "", body: "$\\frac{1}$", solution: "" }],
+      problems: [{ title: "C", source: "", author: "", body: "$\\frac{1}$", solution: "" }],
     };
     expect(() => buildPdfHtml("problems", broken)).toThrow(ContentError);
     expect(() => buildPdfHtml("problems", broken)).toThrow("「C」の問題文");
@@ -118,7 +122,7 @@ describe("PDF", () => {
     `\\begin{pmatrix}${Array(columns).fill("x_{1}+y_{1}").join("&")}\\end{pmatrix}`;
   const withBody = (body: string) => ({
     ...input,
-    problems: [{ title: "D", source: "", body, solution: "" }],
+    problems: [{ title: "D", source: "", author: "", body, solution: "" }],
   });
 
   test("用紙より長い数式は、幅に収める", async () => {
@@ -153,7 +157,7 @@ describe("PDF", () => {
   test("1ページを超える解答や問題文も、見出しのすぐ下から始める", async () => {
     // 表紙のほかに2ページ。見出しの後で改ページすると、もう1ページ増える
     const long = Array(45).fill("行").join("\n\n");
-    const problems = [{ title: "D", source: "", body: long, solution: long }];
+    const problems = [{ title: "D", source: "", author: "", body: long, solution: long }];
     const pdfs = await generatePdfs(
       { ...input, problems },
       ["problems", "solutions"],
@@ -164,7 +168,7 @@ describe("PDF", () => {
   });
 
   test("解答は、いつも大問ごとにページを改める", async () => {
-    const p = { title: "D", source: "", body: "$x$", solution: "$x$" };
+    const p = { title: "D", source: "", author: "", body: "$x$", solution: "$x$" };
     const pdfs = await generatePdfs(
       { ...input, problems: [p, p, p] },
       ["problems", "solutions", "both"],

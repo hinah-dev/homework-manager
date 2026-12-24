@@ -11,7 +11,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!isTeacher) {
     return (
       <main className="mx-auto max-w-xl space-y-4 px-4 py-16">
-        <p className="error">このアカウントは教師として登録されていません。</p>
+        <p className="error">
+          このアカウントは、先生として登録されていないか、利用を停止されています。
+        </p>
         <form action={logout}>
           <button className="btn">ログアウト</button>
         </form>

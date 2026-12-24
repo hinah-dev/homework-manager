@@ -2,14 +2,20 @@ import type { Metadata } from "next";
 import { logout } from "@/app/login/actions";
 import { CoverForm } from "@/features/settings/cover-form";
 import { PasswordForm } from "@/features/settings/password-form";
-import { getCover } from "@/features/settings/queries";
+import { getProfile, listTeachers } from "@/features/settings/queries";
+import { TeacherForm } from "@/features/settings/teacher-form";
+import { TeacherList } from "@/features/settings/teacher-list";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "設定" };
 
 export default async function SettingsPage() {
   const supabase = await createClient();
-  const [{ data }, cover] = await Promise.all([supabase.auth.getUser(), getCover(supabase)]);
+  const [{ data }, profile, teachers] = await Promise.all([
+    supabase.auth.getUser(),
+    getProfile(supabase),
+    listTeachers(supabase),
+  ]);
   return (
     <div className="max-w-3xl space-y-5">
       <h1 className="title">設定</h1>
@@ -24,13 +30,23 @@ export default async function SettingsPage() {
         </form>
       </section>
       <section className="card space-y-4">
-        <h2 className="card-title">PDFの表紙</h2>
-        <CoverForm cover={cover} />
+        <h2 className="card-title">名前とPDFの表紙</h2>
+        <CoverForm cover={profile.cover} fullName={profile.fullName} />
       </section>
       <section className="card space-y-4">
         <h2 className="card-title">パスワードの変更</h2>
         <PasswordForm email={data.user?.email ?? ""} />
       </section>
+      {profile.isAdmin && (
+        <section className="card space-y-5">
+          <h2 className="card-title">先生の管理（Adminだけに見えます）</h2>
+          <p>
+            生徒と宿題は先生ごとに分かれ、ほかの先生には見えません。問題は、作った先生が「共有する」を押したものだけが、ほかの先生にも見えます。
+          </p>
+          <TeacherList teachers={teachers} />
+          <TeacherForm />
+        </section>
+      )}
     </div>
   );
 }

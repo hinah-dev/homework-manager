@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { Content } from "@/components/content/content";
+import { ProblemBadges } from "@/features/problems/problem-badges";
 import { ProblemEditor } from "@/features/problems/problem-editor";
-import { listCandidates, listUnits } from "@/features/problems/queries";
+import { listCandidates, listProblems, listUnits } from "@/features/problems/queries";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -14,7 +16,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [problem, history, units, candidates] = await Promise.all([
+  const [problem, history, units, candidates, problems] = await Promise.all([
     supabase
       .from("problems")
       .select("*, units (name, subjects (name)), solutions (body_md)")
@@ -28,11 +30,13 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
       .eq("problem_id", id),
     listUnits(supabase),
     listCandidates(supabase),
+    listProblems(supabase),
   ]);
   if (problem.error) throw problem.error;
   if (history.error) throw history.error;
   if (!problem.data) notFound();
   const p = problem.data;
+  const row = problems.find((x) => x.id === id);
   const issued = history.data
     .map((h) => h.assignments)
     .filter((a) => a.archived_at === null)
@@ -45,7 +49,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h1 className="title">
             <span className="mr-3 text-lg font-normal text-neutral-600">No.{p.number}</span>
-            {p.purged_at ? p.title : "問題の編集"}
+            {p.purged_at || !row?.mine ? p.title : "問題の編集"}
           </h1>
           <p className="hint">
             作成 {formatDateTime(p.created_at)}　更新 {formatDateTime(p.updated_at)}
@@ -56,11 +60,27 @@ export default async function ProblemPage({ params }: { params: Promise<{ id: st
             この問題は {formatDateTime(p.purged_at)}{" "}
             に完全に削除しました。出したPDFは、下の宿題から開けます。
           </p>
+        ) : row && !row.mine ? (
+          <>
+            <section className="card space-y-3">
+              <ProblemBadges problem={row} />
+              <p>ほかの先生が作った問題です。宿題に使えますが、直せるのは作った先生だけです。</p>
+            </section>
+            <section className="card space-y-4">
+              <h2 className="card-title">問題文</h2>
+              <Content markdown={p.body_md} />
+            </section>
+            <section className="card space-y-4">
+              <h2 className="card-title">解答</h2>
+              <Content markdown={p.solutions?.body_md ?? ""} solution />
+            </section>
+          </>
         ) : (
           <ProblemEditor
             key={id}
             id={id}
             trashed={p.archived_at !== null}
+            shared={p.shared}
             units={units}
             tags={candidates.problemTags}
             initial={{

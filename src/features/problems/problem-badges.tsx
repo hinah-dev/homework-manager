@@ -36,6 +36,8 @@ export function ProblemBadges({ problem: p }: { problem: ProblemRow }) {
             {tag}
           </span>
         ))}
+        {!p.mine && <span className="badge badge-tag">作成：{p.author || "名前なし"}</span>}
+        {p.mine && p.shared && <span className="badge badge-tag">共有中</span>}
         {p.sourceSchool && <span className="badge badge-source">{sourceLabel(p)}</span>}
       </span>
       {details.length > 0 && <span className="hint block">{details.join("　")}</span>}

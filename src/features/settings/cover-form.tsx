@@ -2,14 +2,14 @@
 
 import { useActionState, useState } from "react";
 import { Spinner } from "@/components/loading";
-import { copyrightNote, type Cover } from "@/lib/pdf/cover";
+import { COPYRIGHT_NOTE, type Cover } from "@/lib/pdf/cover";
 import { saveCover } from "./actions";
 
-export function CoverForm({ cover }: { cover: Cover }) {
+export function CoverForm({ cover, fullName }: { cover: Cover; fullName: string }) {
   const [state, action, pending] = useActionState(saveCover, null);
   // 保存に失敗しても入力が消えないように、画面の側で持つ
-  const [value, setValue] = useState(cover);
-  const field = (name: keyof Cover) => ({
+  const [value, setValue] = useState({ ...cover, fullName });
+  const field = (name: keyof typeof value) => ({
     className: "field",
     name,
     value: value[name],
@@ -18,11 +18,10 @@ export function CoverForm({ cover }: { cover: Cover }) {
   return (
     <form action={action} className="space-y-5">
       <label className="block">
-        <span className="label">管理者の本名</span>
+        <span className="label">名前（あなたの問題と解答の各問に、作成者として載ります）</span>
         <input {...field("fullName")} autoComplete="name" />
         <span className="hint mt-1.5 block">
-          表紙に載る文: {copyrightNote(value.fullName.trim())}
-          {!value.fullName.trim() && "（本名を入れると，著作権があなたに属することも載ります）"}
+          表紙には名前を出さず、次の文を載せます: {COPYRIGHT_NOTE}
         </span>
       </label>
       <label className="block">

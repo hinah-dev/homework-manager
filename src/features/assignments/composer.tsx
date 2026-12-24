@@ -22,7 +22,7 @@ type Props = {
   draftKey: string;
   students: { id: string; name: string; course: string | null }[];
   problems: ProblemRow[];
-  /** 表紙に載せる本名を登録してあるか */
+  /** 作成者として載せる名前を登録してあるか */
   named: boolean;
   issued: { studentId: string; problemId: string; lastIssuedAt: string }[];
   /** 直す宿題の番号。なければ新しく作る */
@@ -314,7 +314,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
               <Link className="link" href="/settings">
                 設定
               </Link>
-              で本名を登録すると、著作権があなたに属することが表紙に載ります。
+              で名前を登録すると、あなたの問題に作成者として載ります。
             </span>
           </p>
         )}

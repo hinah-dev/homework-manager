@@ -16,7 +16,7 @@ export function FilterFields({
   value,
   onChange,
 }: {
-  problems: { subject: string; unit: string; tags: string[] }[];
+  problems: { subject: string; unit: string; tags: string[]; mine: boolean }[];
   value: ProblemFilter;
   onChange: (value: ProblemFilter) => void;
 }) {
@@ -76,6 +76,20 @@ export function FilterFields({
           <DifficultyOptions />
         </select>
       </div>
+      {problems.some((p) => !p.mine) && (
+        <select
+          className="field w-auto"
+          aria-label="作成者"
+          value={value.author}
+          onChange={(e) =>
+            onChange({ ...value, author: e.target.value as ProblemFilter["author"] })
+          }
+        >
+          <option value="">すべての先生の問題</option>
+          <option value="mine">自分の問題</option>
+          <option value="others">ほかの先生の問題</option>
+        </select>
+      )}
       <TagChips label="用途" tags={PURPOSE_TAGS} selected={value.tags} onToggle={toggle} />
       <TagChips label="学年" tags={GRADE_TAGS} selected={value.tags} onToggle={toggle} />
       {(groups.schools.length > 0 || groups.others.length > 0) && (

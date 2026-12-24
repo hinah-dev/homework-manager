@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Download, type Page } from "@playwright/test";
-import { createUser } from "../local-supabase";
+import { admin, createUser } from "../local-supabase";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -256,7 +256,7 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
 
 test("教師として登録されていないアカウントには何も見せない", async ({ page }) => {
   await login(page, false);
-  await expect(page.getByText("教師として登録されていません")).toBeVisible();
+  await expect(page.getByText("先生として登録されていないか")).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);
 });
 
@@ -344,23 +344,23 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(row("元")).toHaveCount(0);
 });
 
-test("設定した本名と注意事項を、読み込み直しても使う", async ({ page }) => {
+test("設定した名前と注意事項を、読み込み直しても使う", async ({ page }) => {
   await login(page, true);
   await page.goto("/assignments/new");
-  await expect(page.getByText("本名を登録すると")).toBeVisible();
+  await expect(page.getByText("名前を登録すると")).toBeVisible();
   await page.getByRole("link", { name: "設定", exact: true }).first().click();
-  await page.getByLabel("管理者の本名").fill("教師 花子");
-  await expect(page.getByText("著作権は教師 花子に属します")).toBeVisible();
+  await page.getByLabel("名前（あなたの問題").fill("教師 花子");
+  await expect(page.getByText("著作権は，各問題の作成者に帰属します")).toBeVisible();
   await page.getByLabel("宿題の注意事項").fill("一行目\n二行目");
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.getByText("保存しました。")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("管理者の本名")).toHaveValue("教師 花子");
+  await expect(page.getByLabel("名前（あなたの問題")).toHaveValue("教師 花子");
   await expect(page.getByLabel("宿題の注意事項")).toHaveValue("一行目\n二行目");
   await expect(page.getByLabel("連絡のお願い")).toHaveValue(/ご連絡ください/);
   await page.goto("/assignments/new");
   await expect(page.getByRole("heading", { name: "宿題を作る" })).toBeVisible();
-  await expect(page.getByText("本名を登録すると")).toHaveCount(0);
+  await expect(page.getByText("名前を登録すると")).toHaveCount(0);
 });
 
 test("今のパスワードを確かめて、新しいパスワードに変える", async ({ page }) => {
@@ -567,4 +567,70 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   // 読み込み中の表示を先に返すので、状態コードでなく画面で確かめる
   await page.goto(url);
   await expect(page.getByText("見つかりません").first()).toBeVisible();
+});
+
+test("Adminが先生を追加し、その先生は共有された問題だけを見て宿題に使う", async ({
+  page,
+  browser,
+}) => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  const { email } = await login(page, true);
+  const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const user = data.users.find((u) => u.email === email)!;
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "パスワードの変更" })).toBeVisible();
+  await expect(page.getByText("先生を追加する")).toHaveCount(0);
+  await admin
+    .from("teachers")
+    .update({ is_admin: true, full_name: `花子${tag}` })
+    .eq("user_id", user.id)
+    .throwOnError();
+  await addProblem(page, `共有 ${tag}`, "共有の問題文", "共有の解答");
+  await page.getByRole("button", { name: "共有する" }).click();
+  await expect(page.getByRole("button", { name: "共有をやめる" })).toBeVisible();
+  await addProblem(page, `秘密 ${tag}`, "本文", "解答");
+
+  await page.goto("/settings");
+  await page.getByLabel("先生の名前").fill(`太郎${tag}`);
+  await page.getByLabel("先生のメールアドレス").fill(email);
+  await page.getByRole("button", { name: "追加する" }).click();
+  await expect(page.getByText("すでに登録されています")).toBeVisible();
+  const added = `${crypto.randomUUID()}@example.com`;
+  await page.getByLabel("先生のメールアドレス").fill(added);
+  await page.getByRole("button", { name: "追加する" }).click();
+  const notice = page.getByRole("status").filter({ hasText: `太郎${tag}さんを追加しました` });
+  await expect(notice).toContainText(added);
+  const password = await notice.locator("dd").last().innerText();
+
+  const other = await (await browser.newContext({ locale: "ja-JP" })).newPage();
+  await other.goto("/login");
+  await other.getByLabel("メールアドレス").fill(added);
+  await other.getByLabel("パスワード").fill(password);
+  await other.getByRole("button", { name: "ログイン" }).click();
+  await other.getByRole("searchbox", { name: "キーワード" }).fill(tag);
+  const row = other.getByRole("listitem").filter({ hasText: `共有 ${tag}` });
+  await expect(row).toContainText(`作成：花子${tag}`);
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(other.getByText(`秘密 ${tag}`)).toHaveCount(0);
+  await row.getByRole("link").click();
+  await expect(other.getByText("共有の解答")).toBeVisible();
+  await expect(other.getByRole("button", { name: "保存" })).toHaveCount(0);
+
+  await other.goto("/students");
+  await openStudentForm(other);
+  await other.getByLabel("名前", { exact: true }).fill(`生徒 ${tag}`);
+  await other.getByLabel("編入コース").check();
+  await other.getByRole("button", { name: "登録", exact: true }).click();
+  await expect(other).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
+  await other.goto("/assignments/new");
+  await other.getByLabel(`生徒 ${tag}`).check();
+  await other.getByLabel(`共有 ${tag}`).check();
+  await other.getByRole("button", { name: "PDFを作る" }).click();
+  await expect(other).toHaveURL(/\/assignments\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+
+  await page.reload();
+  await page.getByRole("button", { name: `太郎${tag}さんの利用を停止する` }).click();
+  await expect(page.getByRole("button", { name: `太郎${tag}さんの利用を再開する` })).toBeVisible();
+  await other.goto("/problems");
+  await expect(other.getByText("利用を停止されています")).toBeVisible();
 });

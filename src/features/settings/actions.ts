@@ -1,10 +1,16 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { DEFAULT_COVER } from "@/lib/pdf/cover";
 import { createClient } from "@/lib/supabase/server";
 import { checkNewPassword } from "./password";
 
+type AddTeacherState =
+  | { fullName: string; email: string; error: string; password?: undefined }
+  | { fullName: string; email: string; password: string; error?: undefined }
+  | null;
 type State = { error: boolean; text: string } | null;
 
 export async function saveCover(_: State, form: FormData): Promise<State> {
@@ -35,6 +41,58 @@ export async function saveCover(_: State, form: FormData): Promise<State> {
   }
   revalidatePath("/", "layout");
   return { error: false, text: "保存しました。次に作る宿題から使います。" };
+}
+
+/** 先生のアカウントを作り、初めのパスワードを1度だけ返す */
+export async function addTeacher(_: AddTeacherState, form: FormData): Promise<AddTeacherState> {
+  const fullName = String(form.get("fullName") ?? "").trim();
+  const email = String(form.get("email") ?? "").trim();
+  const values = { fullName, email };
+  if (!fullName || !email) return { ...values, error: "名前とメールアドレスを入力してください。" };
+  const password = randomBytes(9).toString("base64url");
+  const supabase = await createClient();
+  // Admin かどうかは、この関数が確かめる
+  const { error } = await supabase.functions.invoke("create-teacher", {
+    body: { fullName, email, password },
+  });
+  if (error) {
+    const code =
+      error instanceof FunctionsHttpError
+        ? await (error.context as Response).json().then(
+            (body: { error?: string }) => body.error,
+            () => undefined,
+          )
+        : undefined;
+    console.error("addTeacher", code ?? error.name);
+    return {
+      ...values,
+      error:
+        code === "email_exists"
+          ? "このメールアドレスは、すでに登録されています。"
+          : code === "validation_failed"
+            ? "メールアドレスの形が正しくありません。"
+            : code === "not_admin"
+              ? "先生を追加できるのはAdminだけです。"
+              : "追加できませんでした。少し待ってから、もう一度試してください。",
+    };
+  }
+  revalidatePath("/settings");
+  return { ...values, password };
+}
+
+/** 先生がログインしても使えないようにする、または戻す。作った問題や宿題は残る */
+export async function setTeacherDisabled(id: string, disabled: boolean): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_teacher_disabled", {
+    p_user_id: id,
+    p_disabled: disabled,
+  });
+  if (error) {
+    console.error("setTeacherDisabled", error);
+    return false;
+  }
+  revalidatePath("/settings");
+  return true;
 }
 
 export async function changePassword(_: State, form: FormData): Promise<State> {

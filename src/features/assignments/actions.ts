@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { sourceLabel } from "@/features/problems/source";
-import { getCover } from "@/features/settings/queries";
+import { getProfile } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
 import { generatePdfs } from "@/lib/pdf/generate";
 import { createClient } from "@/lib/supabase/server";
@@ -41,15 +41,17 @@ export async function saveAssignment(
   }
   const title = assignmentTitle(input.issuedOn);
   const supabase = await createClient();
-  const [{ data: problems, error }, { data: student, error: studentError }, cover, before] =
+  const [{ data: problems, error }, { data: student, error: studentError }, { cover }, before] =
     await Promise.all([
       supabase
         .from("problems")
-        .select("id, title, body_md, source_school, source_year, adapted, solutions (body_md)")
+        .select(
+          "id, title, body_md, source_school, source_year, adapted, solutions (body_md), teachers (full_name)",
+        )
         .in("id", input.problemIds)
         .is("archived_at", null),
       supabase.from("students").select("display_name").eq("id", input.studentId).maybeSingle(),
-      getCover(supabase),
+      getProfile(supabase),
       editing ? getAssignment(supabase, editing) : null,
     ]);
   if (error || studentError) {
@@ -75,7 +77,6 @@ export async function saveAssignment(
         studentName: student.display_name,
         dueOn: input.dueOn,
         cover,
-        issuedOn: input.issuedOn,
         onePerPage: input.onePerPage,
         siteUrl: (await headers()).get("origin") ?? "",
         problems: ordered.map((p) => ({
@@ -85,6 +86,7 @@ export async function saveAssignment(
             sourceYear: p.source_year,
             adapted: p.adapted,
           }),
+          author: p.teachers.full_name,
           body: p.body_md,
           solution: p.solutions?.body_md ?? "",
         })),

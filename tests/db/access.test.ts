@@ -186,7 +186,7 @@ test("教師は自分の表紙の設定だけを変えられる", async () => {
   const { data: me } = await teacher.auth.getUser();
   const id = me.user!.id;
   await teacher.from("teachers").update({ full_name: "本名" }).eq("user_id", id).throwOnError();
-  const { data } = await teacher.from("teachers").select("full_name").single();
+  const { data } = await teacher.from("teachers").select("full_name").eq("user_id", id).single();
   expect(data?.full_name).toBe("本名");
   const { data: other } = await outsider.auth.getUser();
   const moved = await teacher
@@ -212,7 +212,7 @@ test("完全に消せるのはゴミ箱の問題だけで、出題の記録は�
     .throwOnError();
   const ids = [unused, active, issued];
   await teacher.from("problems").update({ intent: "意図" }).in("id", ids).throwOnError();
-  await outsider.rpc("purge_problems", { p_ids: ids });
+  await outsider.rpc("purge_own_problems", { p_ids: ids });
   const read = async () => {
     const { data } = await admin
       .from("problems")
@@ -222,7 +222,7 @@ test("完全に消せるのはゴミ箱の問題だけで、出題の記録は�
   };
   expect((await read()).get(issued)?.body_md).toBe("本文");
 
-  await teacher.rpc("purge_problems", { p_ids: ids }).throwOnError();
+  await teacher.rpc("purge_own_problems", { p_ids: ids }).throwOnError();
   const after = await read();
   expect(after.has(unused)).toBe(false);
   expect(after.get(active)).toMatchObject({ body_md: "本文", intent: "意図" });
@@ -418,5 +418,139 @@ describe("宿題と生徒の編集と削除", () => {
     const left = await admin.from("assignments").select("id").in("id", ids);
     expect(left.data).toEqual([{ id: assignment }]);
     expect((await admin.from("problems").select("id").in("id", problems)).data).toHaveLength(2);
+  });
+});
+
+describe("先生どうし", () => {
+  let other: Client;
+  let shared: string;
+  let secret: string;
+  const image = `${crypto.randomUUID()}.png`;
+  const hidden = `${crypto.randomUUID()}.png`;
+  const png = new Blob(["x"], { type: "image/png" });
+  const theirs = crypto.randomUUID();
+  const theirPdf = `${theirs}/problems.pdf`;
+  let theirStudent: string;
+  const assign = (client: Client, id: string, problem: string, to: string, pdfPath: string) =>
+    client.rpc("create_dated_assignment", {
+      ...{ p_issued_on: "2026-12-24", p_id: id, p_title: "共有", p_problem_ids: [problem] },
+      ...{ p_student_ids: [to], p_pdfs: { problems: pdfPath } },
+    });
+
+  beforeAll(async () => {
+    other = await signIn(true);
+    [shared, secret] = [await saveProblem("共有"), await saveProblem("秘密")];
+    await teacher
+      .from("problems")
+      .update({ shared: true, body_md: `![図](img:${image})` })
+      .eq("id", shared)
+      .throwOnError();
+    for (const name of [image, hidden]) await teacher.storage.from("images").upload(name, png);
+    const { data } = await other
+      .from("students")
+      .insert({ display_name: "U" })
+      .select("id")
+      .single()
+      .throwOnError();
+    theirStudent = data.id;
+    await other.storage.from("pdfs").upload(theirPdf, pdf);
+  });
+
+  test("生徒、宿題、PDF、共有していない問題は、ほかの先生に見えない", async () => {
+    const tables = TABLES.filter((t) => t.startsWith("assignment") || t === "issued_problems");
+    for (const table of tables) {
+      expect((await other.from(table as "students").select("*")).data, table).toEqual([]);
+    }
+    expect((await other.from("students").select("id")).data).toEqual([{ id: theirStudent }]);
+    expect((await other.from("visuals").select("id")).data).toEqual([]);
+    const { data } = await other.from("problems").select("id").in("id", [shared, secret]);
+    expect(data).toEqual([{ id: shared }]);
+    const solutions = await other
+      .from("solutions")
+      .select("problem_id")
+      .in("problem_id", [shared, secret]);
+    expect(solutions.data).toEqual([{ problem_id: shared }]);
+    expect((await other.storage.from("pdfs").download(path)).error).not.toBeNull();
+    expect((await other.storage.from("images").download(image)).error).toBeNull();
+    expect((await other.storage.from("images").download(hidden)).error).not.toBeNull();
+  });
+
+  test("共有した問題も、直せるのは作った先生だけ", async () => {
+    const values = { p_subject: "x", p_unit: "x", p_title: "x", p_body: "x", p_solution: "x" };
+    expect((await other.rpc("save_problem", { ...values, p_id: shared })).error).not.toBeNull();
+    const { data } = await other
+      .from("solutions")
+      .update({ body_md: "x" })
+      .eq("problem_id", shared)
+      .select();
+    expect(data).toEqual([]);
+    const mine = (await other.auth.getUser()).data.user!.id;
+    const taken = await other.from("problems").update({ owner_id: mine }).eq("id", shared).select();
+    expect(taken.data).toEqual([]);
+    const forged = await other.from("students").insert({
+      display_name: "x",
+      owner_id: (await teacher.auth.getUser()).data.user!.id,
+    });
+    expect(forged.error?.code).toBe("42501");
+  });
+
+  test("ほかの先生の宿題と生徒は、番号を知っていても変えられない", async () => {
+    const p_id = assignment;
+    const values = { p_id, p_title: "x", p_problem_ids: [shared], p_pdfs: {} };
+    for (const { error } of [
+      await other.rpc("update_assignment", values),
+      await other.rpc("update_dated_assignment", { ...values, p_issued_on: "2026-01-05" }),
+      await other.rpc("set_assignment_closed", { p_id, p_closed: true }),
+      await other.rpc("set_assignment_trashed", { p_id, p_trashed: true }),
+      await other.rpc("delete_assignments", { p_ids: [p_id] }),
+      await other.rpc("delete_student", { p_id: student }),
+    ]) {
+      expect(error?.code).toBe("42501");
+    }
+    const kept = await teacher.from("assignment_problems").select("*").eq("assignment_id", p_id);
+    expect(kept.data).toHaveLength(2);
+  });
+
+  test("共有した問題だけを宿題に使え、共有をやめて完全に消しても記録が残る", async () => {
+    const id = crypto.randomUUID();
+    expect((await assign(other, id, secret, theirStudent, theirPdf)).error?.code).toBe("23503");
+    expect((await assign(other, id, shared, student, theirPdf)).error?.code).toBe("23503");
+    await assign(other, theirs, shared, theirStudent, theirPdf).throwOnError();
+
+    const archived_at = new Date().toISOString();
+    await teacher.from("problems").update({ shared: false, archived_at }).eq("id", shared);
+    const read = async () =>
+      (await other.from("problems").select("title, body_md").eq("id", shared)).data;
+    expect(await read()).toEqual([{ title: "共有", body_md: `![図](img:${image})` }]);
+    await other.rpc("purge_own_problems", { p_ids: [shared] }).throwOnError();
+    expect(await read()).toEqual([{ title: "共有", body_md: `![図](img:${image})` }]);
+    await teacher.rpc("purge_own_problems", { p_ids: [shared] }).throwOnError();
+    expect(await read()).toEqual([{ title: "共有", body_md: "" }]);
+  });
+
+  test("Adminだけが先生を追加し、止められる", async () => {
+    const add = (client: Client, email: string) =>
+      client.functions.invoke("create-teacher", {
+        body: { email, password: crypto.randomUUID(), fullName: "追加" },
+      });
+    const id = (await teacher.auth.getUser()).data.user!.id;
+    const target = (await other.auth.getUser()).data.user!.id;
+    const email = `${crypto.randomUUID()}@example.com`;
+    const stop = () => teacher.rpc("set_teacher_disabled", { p_user_id: target, p_disabled: true });
+    for (const client of [teacher, outsider, anonymous()]) {
+      expect((await add(client, email)).error?.context.status).toBe(403);
+    }
+    expect((await stop()).error?.code).toBe("42501");
+    const self = await teacher.from("teachers").update({ is_admin: true }).eq("user_id", id);
+    expect(self.error?.code).toBe("42501");
+
+    await admin.from("teachers").update({ is_admin: true }).eq("user_id", id).throwOnError();
+    expect((await add(teacher, email)).error).toBeNull();
+    expect((await add(teacher, email)).error?.context.status).toBe(422);
+    await stop().throwOnError();
+    expect((await other.from("students").select("id")).data).toEqual([]);
+    expect((await other.from("students").insert({ display_name: "x" })).error?.code).toBe("42501");
+    const me = await teacher.rpc("set_teacher_disabled", { p_user_id: id, p_disabled: true });
+    expect(me.error?.code).toBe("P0002");
   });
 });

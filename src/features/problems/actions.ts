@@ -65,10 +65,26 @@ export async function setTrashed(id: string, trashed: boolean): Promise<boolean>
   return true;
 }
 
+/** ほかの先生と共有する、またはやめる。やめても、すでに宿題に使った先生は続けて使える */
+export async function setShared(id: string, shared: boolean): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("problems")
+    .update({ shared })
+    .eq("id", id)
+    .select("id");
+  if (error || data.length === 0) {
+    console.error("setShared", error);
+    return false;
+  }
+  revalidatePath("/", "layout");
+  return true;
+}
+
 /** ゴミ箱の問題を完全に消す。出題の記録がある問題は、記録に要る題名と番号だけを残す */
 export async function purgeProblems(ids: string[]): Promise<boolean> {
   const supabase = await createClient();
-  const { error } = await supabase.rpc("purge_problems", { p_ids: ids });
+  const { error } = await supabase.rpc("purge_own_problems", { p_ids: ids });
   if (error) {
     console.error("purgeProblems", error);
     return false;

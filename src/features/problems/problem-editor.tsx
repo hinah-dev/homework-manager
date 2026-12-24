@@ -13,6 +13,7 @@ import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
 import { MarkdownField } from "./markdown-field";
 import { newDraftKey, newProblemUrl } from "./new-draft";
+import { ShareButton } from "./share-button";
 import { sourceLabel } from "./source";
 import { TagField } from "./tag-field";
 import { TrashButton } from "./trash-button";
@@ -39,6 +40,7 @@ type Props = {
   draftName?: string;
   initial?: ProblemInput;
   trashed?: boolean;
+  shared?: boolean;
   units: { subject: string; unit: string }[];
   tags: string[];
 };
@@ -52,6 +54,7 @@ function Editor({
   draftName = "",
   initial = EMPTY,
   trashed = false,
+  shared = false,
   units,
   tags,
 }: Props) {
@@ -225,7 +228,9 @@ function Editor({
           <SourceField value={input} onChange={set} />
           <TagField value={input.tags} candidates={tags} onChange={(tags) => set({ tags })} />
           <label className="block">
-            <span className="label">出題意図（自分用のメモ。生徒のPDFには載りません）</span>
+            <span className="label">
+              出題意図（生徒のPDFには載りません。共有した問題では、ほかの先生に見えます）
+            </span>
             <textarea
               className="field"
               rows={3}
@@ -286,6 +291,7 @@ function Editor({
           )}
           <span className="ml-auto flex flex-wrap items-center gap-3">
             {dirty && !draft.restored && discardButton}
+            {id && !trashed && <ShareButton id={id} title={input.title} shared={shared} />}
             {id && !trashed && (
               <TrashButton
                 id={id}

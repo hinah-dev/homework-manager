@@ -19,6 +19,7 @@ const problems = [
     title: "極値",
     body: "関数の Max を求めよ",
     intent: "符号の変化を見る",
+    ...{ mine: true, author: "花子" },
     difficulty: 3,
     tags: ["増減表", "頻出"],
   },
@@ -31,6 +32,7 @@ const problems = [
     title: "落下",
     body: "速さを求めよ",
     intent: "",
+    ...{ mine: false, author: "太郎" },
     difficulty: null,
     tags: ["頻出"],
   },
@@ -44,6 +46,9 @@ test("キーワード、科目、単元、難易度、タグで絞り込む", ()
   expect(titles({ unit: "力学" })).toEqual(["落下"]);
   expect(titles({ q: "求めよ max" })).toEqual(["極値"]);
   expect(titles({ q: "符号" })).toEqual(["極値"]);
+  expect(titles({ q: "太郎" })).toEqual(["落下"]);
+  expect(titles({ author: "mine" })).toEqual(["極値"]);
+  expect(titles({ author: "others" })).toEqual(["落下"]);
   expect(titles({ subject: "数学", q: "速さ" })).toEqual([]);
   expect(titles({ difficulty: 3 })).toEqual(["極値"]);
   expect(titles({ tags: ["頻出"] })).toEqual(["極値", "落下"]);

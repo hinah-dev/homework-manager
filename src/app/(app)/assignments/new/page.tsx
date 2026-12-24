@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BackLink } from "@/components/back-link";
 import { Composer } from "@/features/assignments/composer";
 import { getAssignment } from "@/features/assignments/queries";
-import { getCover } from "@/features/settings/queries";
+import { getProfile } from "@/features/settings/queries";
 import { listProblems } from "@/features/problems/queries";
 import { createClient, fetchAll } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -16,7 +16,7 @@ type Props = { searchParams: Promise<{ student?: string | string[]; from?: strin
 export default async function NewAssignmentPage({ searchParams }: Props) {
   const { student, from } = await searchParams;
   const supabase = await createClient();
-  const [students, allProblems, issued, cover, source] = await Promise.all([
+  const [students, allProblems, issued, profile, source] = await Promise.all([
     fetchAll((a, b) =>
       supabase
         .from("students")
@@ -37,7 +37,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
         .order("problem_id")
         .range(a, b),
     ),
-    getCover(supabase),
+    getProfile(supabase),
     typeof from === "string" && isUuid(from) ? getAssignment(supabase, from) : null,
   ]);
   const problems = allProblems.filter((p) => !p.trashed);
@@ -58,7 +58,7 @@ export default async function NewAssignmentPage({ searchParams }: Props) {
         draftKey={source ? `from:${source.id}` : (studentIds[0] ?? "new")}
         students={students.map((s) => ({ id: s.id, name: s.display_name, course: s.course }))}
         problems={problems}
-        named={cover.fullName !== ""}
+        named={profile.fullName !== ""}
         issued={issued.map((i) => ({
           studentId: i.student_id,
           problemId: i.problem_id,
