@@ -7,7 +7,7 @@ import { draftKeys, readDraft, removeDraft, useHydrated } from "@/lib/draft";
 import { formatDateTime } from "@/lib/format";
 import type { ProblemInput } from "./actions";
 import { buildVarietyPrompt } from "./ai-import";
-import { EMPTY_FILTER, filterProblems, unique } from "./filter";
+import { EMPTY_FILTER, filterProblems } from "./filter";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
 import { ProblemBadges } from "./problem-badges";
@@ -37,7 +37,6 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
   function copyForAi() {
     const prompt = buildVarietyPrompt(rows, {
       units: problems,
-      tags: unique(problems.flatMap((p) => p.tags)),
     });
     navigator.clipboard.writeText(prompt).then(
       () =>

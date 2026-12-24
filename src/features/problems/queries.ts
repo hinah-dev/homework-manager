@@ -1,6 +1,7 @@
 import "server-only";
 import { currentUserId, fetchAll, type Supabase } from "@/lib/supabase/server";
-import { rankTags, SCHOOL_PREFIX, unique } from "./filter";
+import { isPresetTag, rankTags, SCHOOL_PREFIX, unique } from "./filter";
+import { compareFields } from "./math-fields";
 import type { ProblemSource } from "./source";
 
 export type ProblemRow = ProblemSource & {
@@ -59,12 +60,22 @@ export async function listProblems(supabase: Supabase): Promise<ProblemRow[]> {
   }));
 }
 
-/** 入力候補に出す、科目ごとの単元 */
+/** 入力候補に出す、科目ごとの分野と、その分野の問題に付けたテクニック */
 export async function listUnits(supabase: Supabase) {
   const rows = await fetchAll((from, to) =>
-    supabase.from("units").select("name, subjects (name)").order("name").range(from, to),
+    supabase
+      .from("units")
+      .select("name, subjects (name), problems (tags)")
+      .order("name")
+      .range(from, to),
   );
-  return rows.map((r) => ({ subject: r.subjects.name, unit: r.name }));
+  return rows
+    .map((r) => ({
+      subject: r.subjects.name,
+      unit: r.name,
+      tags: rankTags(r.problems).filter((t) => !isPresetTag(t)),
+    }))
+    .sort((a, b) => compareFields(a.subject, a.unit, b.unit));
 }
 
 /**

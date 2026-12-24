@@ -4,6 +4,8 @@ import "@fontsource/noto-serif-jp/400.css";
 import "@fontsource/noto-serif-jp/700.css";
 import "@fontsource/noto-sans-jp/400.css";
 import "@fontsource/noto-sans-jp/700.css";
+import "@fontsource/source-code-pro/latin-400.css";
+import "@fontsource/source-code-pro/latin-700.css";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 

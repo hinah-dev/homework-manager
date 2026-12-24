@@ -7,6 +7,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { SKIP, visit } from "unist-util-visit";
+import { rehypeCode } from "./code";
 import { rehypeFigures } from "./figure";
 import { normalizeMath } from "./math";
 import { LIST_OFFSET, normalizeOutline } from "./outline";
@@ -153,6 +154,7 @@ export function renderMarkdown(
       .use(remarkRehype)
       .use(rehypeListKinds)
       .use(rehypeFigures)
+      .use(rehypeCode)
       .use(rehypeSafeUrls, { imageBase, siteUrl })
       .use(rehypeKatex, katexOptions)
       .use(rehypeGlueMath)

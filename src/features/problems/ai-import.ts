@@ -3,6 +3,7 @@ import { normalizeMath } from "@/components/content/math";
 import { visualRules } from "@/features/visuals/rules";
 import { DIFFICULTIES, difficultyName, parseDifficulty } from "./difficulty";
 import { isPresetTag, unique } from "./filter";
+import { KIND_TAGS, MATH, MATH_FIELDS, type Field } from "./math-fields";
 
 /** 教師がプロンプトに足す指示 */
 type Requests = {
@@ -10,7 +11,7 @@ type Requests = {
   /** 解答の途中に、動かせる図（HTML）を入れてもらうか */
   visual?: boolean;
 };
-type Known = { units: { subject: string; unit: string }[]; tags: string[] } & Requests;
+type Known = { units: Field[] } & Requests;
 type Original = Pick<
   ProblemInput,
   "subject" | "unit" | "difficulty" | "intent" | "body" | "solution"
@@ -26,7 +27,8 @@ const WRITING_RULES = `- 数式はLaTeXで書く。文中の数式は $x^2$ の�
 - 小問や場合分けの中で改行するときは、続きの行の先頭に、小問では空白3つ、場合分けでは空白6つを入れ、番号より左に出さない。
 - 句点は「。」、読点は全角コンマの「，」を使う。
 - 1つの段落に詰め込まず、話が変わる所で空行を入れて段落を分ける。
-- 共通テストのような解答欄は $\\ans{ア}$ と書く。`;
+- 共通テストのような解答欄は $\\ans{ア}$ と書く。
+- プログラムのコードは、\`\`\`python のように言語の名前を付けたコードブロックで書く。行番号は自動で付くので書かない。文中の変数名や関数名は \`count\` のように \` で囲む。`;
 
 const SOLUTION_RULES = `- 「【理論】」と「【解説】」の2つの段落に分ける。見出しはこの形のまま、それだけの行に書く。ほかの段落が要るときも「【別解】」のように同じ形の見出しを付ける。
 - 【理論】には、この問題で使う定義、定理、公式と、それが成り立つ理由や意味を書く。【解説】には、この問題の解き方と答えを書く。
@@ -44,20 +46,20 @@ const FIGURE_RULES = `- 図は <svg viewBox="0 0 幅 高さ"> から </svg> ま�
 - 線は黒（stroke="black"）、塗りは fill="none" か薄い灰色にする。文字は text で書き、LaTeXは使わない。
 - 図の横幅は viewBox で300前後、文字の大きさは font-size="12" にし、文字が線や枠と重ならないようにする。`;
 
-const OUTPUT_FORMAT = `全体を1つのコードブロックに入れ、コードブロックの外には何も書かないでください。【 】の見出しは、この名前と順番のまま行の先頭に書いてください。
+const OUTPUT_FORMAT = `全体を、4つの \` で囲んだ1つのコードブロックに入れ、コードブロックの外には何も書かないでください。【 】の見出しは、この名前と順番のまま行の先頭に書いてください。
 
-\`\`\`
+\`\`\`\`
 【題名】解法か題材の名前だけの、できるだけ短い題名。例: 置換積分
 【科目】科目名
-【単元】単元名
+【分野】分野名。下の「科目、分野、テクニック」に従う
 【難易度】${DIFFICULTIES.join("、")} のどれか1つ（左ほど易しい）
-【タグ】解法や特徴を表す短い言葉を1つか2つ、「、」で区切る。登録済みのタグに近いものがあれば、必ずそれを使う
+【テクニック】「理論」か「計算」のどちらかと、解法や条件を表す短い言葉を1つか2つ、「、」で区切る。例: 計算、留数定理、実数aの場合分け
 【出題意図】この問題で試す力や、つまずきやすい所を1文か2文で
 【問題文】
 問題文
 【解答】
 解答と解説
-\`\`\`
+\`\`\`\`
 
 題名には「〜を含む」「〜の計算」「〜に関する問題」のような説明を付けないでください。「e^xを含む置換積分」ではなく「置換積分」とします。ただし、場合分けなどが解法の多くを占めるときだけ、「複素積分（実数aの場合分けあり）」のように括弧で短く補ってください。`;
 
@@ -97,24 +99,31 @@ export const THEORY_FIRST = `【解答】は、問題の解き方だけでなく
 - 【図で見る】: 理論の意味が分かる図をSVGで1つ描き、図のどこを見ればよいかを書く。
 - 【解説】: 上の理論のどこを使うかを示しながら解く。`;
 
-/** 登録済みの科目、単元、タグ。教師が選ぶ用途と志望校は、AI に付けさせない */
-function knownSection({ units, tags }: Known): string {
-  const own = tags.filter((t) => !isPresetTag(t));
-  const subjects = unique(units.map((u) => u.subject)).map(
-    (s) =>
-      `- ${s}: ${units
-        .filter((u) => u.subject === s)
-        .map((u) => u.unit)
-        .join("、")}`,
+/** 分野の行。付けたテクニックがあれば、括弧で並べる */
+const fieldLine = (unit: string, tags: string[]) =>
+  `  - ${unit}${tags.length > 0 ? `（${tags.join("、")}）` : ""}`;
+
+/** 科目、分野、テクニックの階層。教師が選ぶ用途と志望校は、AI に付けさせない */
+function knownSection({ units }: Known): string {
+  const techniques = (subject: string, unit: string) =>
+    unique(
+      units.filter((u) => u.subject === subject && u.unit === unit).flatMap((u) => u.tags),
+    ).filter((t) => !isPresetTag(t) && !KIND_TAGS.includes(t));
+  const others = unique(units.map((u) => u.subject).filter((s) => s !== MATH)).map(
+    (subject) =>
+      `- ${subject}\n${unique(units.filter((u) => u.subject === subject).map((u) => u.unit))
+        .map((unit) => fieldLine(unit, techniques(subject, unit)))
+        .join("\n")}`,
   );
-  return `# 科目、単元、タグ
-${
-  subjects.length > 0
-    ? `次の中に合うものがあれば、同じ表記を使ってください。なければ新しく付けてください。
-科目と単元:
-${subjects.join("\n")}`
-    : "科目は「数学」「物理」、単元は「微分」「力学」のような、短い名前にしてください。"
-}${own.length > 0 ? `\nタグ: ${own.join("、")}` : ""}`;
+  return `# 科目、分野、テクニック
+問題を「科目 → 分野 → テクニック」の順に分類してください。
+- 数学の分野は、下の${MATH_FIELDS.length}個から、解法の中心になるものを必ず1つだけ選び、同じ表記で書く。ここにない分野は作らない。
+- ほかの科目は、下に合う分野があれば同じ表記を使い、なければ「力学」のような短い名前を付ける。
+- 括弧の中は、その分野で登録済みのテクニック。近いものがあれば必ずそれを使い、なければ新しく付ける。分野と同じ名前は付けない。
+- テクニックの「理論」は証明や意味の説明が中心の問題、「計算」は値や式を求めることが中心の問題に付ける。
+
+- ${MATH}
+${MATH_FIELDS.map((unit) => fieldLine(unit, techniques(MATH, unit))).join("\n")}${others.length > 0 ? `\n${others.join("\n")}` : ""}`;
 }
 
 /** ChatGPT や Claude に、問題の写真や文章と一緒に渡す指示文 */
@@ -173,7 +182,7 @@ ${solution.trim() ? "- 元の解答を手本にし、方針の立て方、式変
 # 図の書き方
 ${FIGURE_RULES}
 ${requestSections(known)}
-# 元の問題（科目: ${subject}、単元: ${unit}${difficulty ? `、難易度: ${difficultyName(difficulty)}` : ""}）
+# 元の問題（科目: ${subject}、分野: ${unit}${difficulty ? `、難易度: ${difficultyName(difficulty)}` : ""}）
 ${withoutImages(body)}
 ${intent.trim() ? `\n# 出題意図\n${intent.trim()}\n` : ""}${solution.trim() ? `\n# 元の解答\n${withoutImages(solution)}\n` : ""}`;
 }
@@ -192,7 +201,7 @@ export function buildVarietyPrompt(problems: Existing[], known: Known): string {
 # 新しい問題の作り方
 - 初めに、今ある問題の題材、問い方、解法を整理し、まだ扱っていない型を選ぶ。整理した内容は出力しない。
 - 今ある問題の数値や関数を変えただけの問題にしない。
-- 科目と、大きな分野は今ある問題に合わせる。その中で、題材、問い方（計算、証明、図示、応用など）、使う定理のどれかを変える。
+- 科目と分野は今ある問題に合わせる。その中で、題材、問い方（計算、証明、図示、応用など）、使う定理のどれかを変える。
 - 難易度は、今ある問題の難易度と内容を基準にして付ける。難易度の指定がなければ、今ある問題に少ない難易度を選ぶ。
 - 答えがきれいな形になる数値を選び、解けることを確かめる。
 - この後「次」と送られたら、今ある問題とも、それまでに作った問題とも違う型の問題を、同じ形式で1問作る。
@@ -216,7 +225,7 @@ ${requestSections(known)}
 ${problems
   .map(
     (p) => `## No.${p.number} ${p.title}
-科目: ${p.subject}、単元: ${p.unit}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}${p.intent.trim() ? `\n出題意図: ${p.intent.trim()}` : ""}
+科目: ${p.subject}、分野: ${p.unit}、難易度: ${p.difficulty ? difficultyName(p.difficulty) : "なし"}${p.tags.length > 0 ? `、タグ: ${p.tags.join("、")}` : ""}${p.intent.trim() ? `\n出題意図: ${p.intent.trim()}` : ""}
 ${withoutImages(p.body)}`,
   )
   .join("\n\n")}
@@ -226,13 +235,34 @@ ${withoutImages(p.body)}`,
 const FIELDS = {
   題名: "title",
   科目: "subject",
+  分野: "unit",
+  // 前の形式の見出し
   単元: "unit",
   難易度: "difficulty",
+  テクニック: "tags",
   タグ: "tags",
   出題意図: "intent",
   問題文: "body",
   解答: "solution",
 } as const;
+
+/**
+ * 全体を囲むコードブロックの終わりと、その後の文を取り除く。
+ * 解答の中のコードブロックは、初めと終わりが組になるので、組にならない最後の ``` が全体の終わり。
+ */
+function withoutOuterFence(text: string): string {
+  const lines = text.split("\n");
+  let inCode = false;
+  const bare: number[] = [];
+  lines.forEach((line, i) => {
+    const fence = line.match(/^[ \t]*`{3,}[ \t]*(\S*)/);
+    if (!fence) return;
+    if (inCode && !fence[1]) inCode = false;
+    else if (fence[1]) inCode = true;
+    else bare.push(i);
+  });
+  return bare.length % 2 === 1 ? lines.slice(0, bare.at(-1)).join("\n").trim() : text;
+}
 
 /** AI の出力を読み取る。見出しが1つもなければ null */
 export function parseAiOutput(text: string): Partial<ProblemInput> | null {
@@ -254,11 +284,8 @@ export function parseAiOutput(text: string): Partial<ProblemInput> | null {
   const source = found[0].input;
   const result: Partial<ProblemInput> = {};
   found.forEach((match, i) => {
-    const content = source
-      .slice(match.index + match[0].length, found[i + 1]?.index)
-      // 全体を囲むコードブロックの終わり
-      .replace(/\n```[ \t]*\n?[^]*$/, i === found.length - 1 ? "" : "$&")
-      .trim();
+    const raw = source.slice(match.index + match[0].length, found[i + 1]?.index).trim();
+    const content = i === found.length - 1 ? withoutOuterFence(raw) : raw;
     const field = FIELDS[match[1] as keyof typeof FIELDS];
     if (!content) return;
     if (field === "difficulty") {

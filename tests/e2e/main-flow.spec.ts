@@ -29,9 +29,9 @@ async function addProblem(page: Page, title: string, body: string, solution: str
   await page.goto("/problems/new");
   await page.getByLabel("題名").fill(title);
   await page.getByLabel("科目", { exact: true }).fill("数学");
-  await page.getByLabel("単元", { exact: true }).fill("微分");
+  await page.getByRole("button", { name: "微分", exact: true }).click();
   await page.getByRole("textbox", { name: "問題文", exact: true }).fill(body);
-  await page.getByRole("textbox", { name: "解答" }).fill(solution);
+  await page.getByRole("textbox", { name: "解答", exact: true }).fill(solution);
   await saveProblem(page, title);
   await page.getByRole("link", { name: title }).click();
   await expect(page).toHaveURL(/\/problems\/[0-9a-f-]{36}$/);
@@ -62,8 +62,8 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   expect(
     await image.evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth)),
   ).toBe(1);
-  await page.getByLabel("タグ（").fill(`タグ${tag}`);
-  await page.getByLabel("タグ（").press("Enter");
+  await page.getByLabel("テクニック（").fill(`タグ${tag}`);
+  await page.getByLabel("テクニック（").press("Enter");
   await page.getByLabel("志望校（").fill(`大学${tag}`);
   await page.getByLabel("志望校（").press("Enter");
   // 保存しないで移動しても、戻れば続きから書ける
@@ -78,14 +78,20 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(image).toBeVisible();
   await saveProblem(page, second);
   await page.getByRole("link", { name: "問題管理", exact: true }).click();
-  await page.getByText("志望校とタグで絞り込む").click();
+  await page.getByText("志望校とテクニックで絞り込む").click();
   await page.getByRole("button", { name: `タグ${tag}` }).click();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "検索をリセット" }).click();
   await expect(page.getByRole("button", { name: "検索をリセット" })).toHaveCount(0);
   const subject = page.getByRole("group", { name: "科目" }).getByRole("button", { name: "数学" });
   await subject.click();
-  await page.getByRole("group", { name: "単元" }).getByRole("button", { name: "微分" }).click();
+  await page
+    .getByRole("group", { name: "分野" })
+    .getByRole("button", { name: "微分", exact: true })
+    .click();
+  await expect(
+    page.getByRole("group", { name: "テクニック" }).getByRole("button", { name: `タグ${tag}` }),
+  ).toBeVisible();
   await expect(subject).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("キーワード").fill(second);
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
@@ -98,9 +104,9 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
     page.getByRole("group", { name: "志望校の候補" }).getByRole("button", { name: `大学${tag}` }),
   ).toBeVisible();
   await page.getByLabel("志望校（").fill("");
-  await page.getByLabel("タグ（").fill(tag);
-  await page.getByRole("group", { name: "タグの候補" }).getByRole("button").click();
-  await page.getByRole("button", { name: `タグ「タグ${tag}」を外す` }).click();
+  await page.getByLabel("テクニック（").fill(tag);
+  await page.getByRole("group", { name: "テクニックの候補" }).getByRole("button").click();
+  await page.getByRole("button", { name: `テクニック「タグ${tag}」を外す` }).click();
 
   await page.goto("/students");
   await openStudentForm(page);
@@ -307,6 +313,16 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   const figure = page.getByRole("group", { name: "解答のプレビュー" }).locator("svg.figure");
   await expect(figure.locator("circle")).toHaveCount(1);
   await expect(figure).not.toHaveAttribute("onclick", /./);
+  // 図のコードは文章と別の欄で直せる
+  await expect(page.getByRole("textbox", { name: "解答", exact: true })).toHaveValue(
+    "［SVGの図1］",
+  );
+  await page
+    .getByLabel("解答［SVGの図1］")
+    .fill(
+      '<svg viewBox="0 0 10 10"><rect width="4" height="4"/><rect width="2" height="2"/></svg>',
+    );
+  await expect(figure.locator("rect")).toHaveCount(2);
 
   // 保存しなくても一覧に出る。「新しい問題」は白紙から始まる
   await page.getByRole("link", { name: "問題管理", exact: true }).click();

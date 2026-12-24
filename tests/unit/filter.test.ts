@@ -6,6 +6,7 @@ import {
   rankTags,
   type ProblemFilter,
 } from "@/features/problems/filter";
+import { compareFields } from "@/features/problems/math-fields";
 import { sourceLabel } from "@/features/problems/source";
 import { sortProblems, type SortKey } from "@/features/problems/sort";
 
@@ -40,7 +41,7 @@ const problems = [
 const titles = (filter: Partial<ProblemFilter>) =>
   filterProblems(problems, { ...EMPTY_FILTER, ...filter }).map((p) => p.title);
 
-test("キーワード、科目、単元、難易度、タグで絞り込む", () => {
+test("キーワード、科目、分野、難易度、タグで絞り込む", () => {
   expect(titles({})).toEqual(["極値", "落下"]);
   expect(titles({ subject: "数学" })).toEqual(["極値"]);
   expect(titles({ unit: "力学" })).toEqual(["落下"]);
@@ -95,4 +96,11 @@ test("参考元の書き方", () => {
   expect(label("東大", 2026, false)).toBe("東大 2026年 参考");
   expect(label(" 東大 ", null, true)).toBe("東大 改");
   expect(label("", 2026, true)).toBe("");
+});
+
+test("数学の分野は決めた順に並べ、ほかの分野はその後に置く", () => {
+  const sorted = ["線形代数", "確率統計", "微分", "基礎数学"].sort((a, b) =>
+    compareFields("数学", a, b),
+  );
+  expect(sorted).toEqual(["基礎数学", "微分", "確率統計", "線形代数"]);
 });

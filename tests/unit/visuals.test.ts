@@ -42,9 +42,9 @@ test("違う型の問題を作るプロンプトに、今ある問題と難易�
     ...{ number: 3, title: "留数", subject: "数学", unit: "複素関数", difficulty: 4 },
     ...{ tags: ["編入"], body: "積分を求めよ。", intent: "極の位数を見分ける" },
   };
-  const prompt = buildVarietyPrompt([problem], { units: [problem], tags: [] });
+  const prompt = buildVarietyPrompt([problem], { units: [problem] });
   expect(prompt).toContain(
-    "## No.3 留数\n科目: 数学、単元: 複素関数、難易度: 難関、タグ: 編入\n出題意図: 極の位数を見分ける\n積分を求めよ。",
+    "## No.3 留数\n科目: 数学、分野: 複素関数、難易度: 難関、タグ: 編入\n出題意図: 極の位数を見分ける\n積分を求めよ。",
   );
 });
 

@@ -1,24 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useState, useTransition } from "react";
-import { Content } from "@/components/content/content";
+import { useRef, useState, useTransition } from "react";
 import { Loading, Spinner } from "@/components/loading";
 import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
-import { DifficultyOptions } from "./difficulty";
+import { DIFFICULTIES } from "./difficulty";
 import { saveProblem, type ProblemInput } from "./actions";
-import { insertBlock } from "@/features/visuals/link";
 import { VisualPanel } from "@/features/visuals/visual-panel";
 import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
-import { MarkdownField } from "./markdown-field";
+import { ContentCard, type ContentHandle } from "./content-card";
+import { FieldPicker } from "./field-picker";
+import type { Field } from "./math-fields";
 import { newDraftKey, newProblemUrl } from "./new-draft";
 import { ShareButton } from "./share-button";
 import { sourceLabel } from "./source";
+import { TagChips } from "./tag-chips";
 import { TagField } from "./tag-field";
 import { TrashButton } from "./trash-button";
-
-const SOLUTION_FIELD = "solution-field";
 
 const EMPTY: ProblemInput = {
   subject: "",
@@ -41,7 +40,7 @@ type Props = {
   initial?: ProblemInput;
   trashed?: boolean;
   shared?: boolean;
-  units: { subject: string; unit: string }[];
+  units: Field[];
   tags: string[];
 };
 
@@ -64,6 +63,7 @@ function Editor({
   const { value: input, dirty } = draft;
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [pending, startSaving] = useTransition();
+  const solutionCard = useRef<ContentHandle>(null);
 
   const set = (patch: Partial<ProblemInput>) => {
     draft.update(patch);
@@ -170,70 +170,33 @@ function Editor({
         <AiPanel
           extraKey={draftKey}
           units={units}
-          tags={tags}
           input={input}
           onImport={importHere}
           onImportAsNew={importAsNew}
         />
         <section className="card space-y-5">
           <h2 className="card-title">問題の情報</h2>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-[1fr_10rem_12rem_7rem]">
-            <label className="col-span-2 md:col-span-1">
-              <span className="label">題名（PDFには出ません）</span>
-              <input
-                className="field"
-                value={input.title}
-                onChange={(e) => set({ title: e.target.value })}
-                required
-              />
-            </label>
-            <label>
-              <span className="label">科目</span>
-              <input
-                className="field"
-                value={input.subject}
-                onChange={(e) => set({ subject: e.target.value })}
-                required
-              />
-            </label>
-            <label>
-              <span className="label">単元</span>
-              <input
-                className="field"
-                value={input.unit}
-                onChange={(e) => set({ unit: e.target.value })}
-                required
-              />
-            </label>
-            <label>
-              <span className="label">難易度</span>
-              <select
-                className="field"
-                value={input.difficulty ?? ""}
-                onChange={(e) =>
-                  set({ difficulty: e.target.value ? Number(e.target.value) : null })
-                }
-              >
-                <option value="">なし</option>
-                <DifficultyOptions />
-              </select>
-            </label>
-          </div>
-
-          <Candidates
-            name="科目"
-            value={input.subject}
-            candidates={unique(units.map((u) => u.subject))}
-            onPick={(subject) => set({ subject })}
+          <label className="block">
+            <span className="label">題名（PDFには出ません）</span>
+            <input
+              className="field"
+              value={input.title}
+              onChange={(e) => set({ title: e.target.value })}
+              required
+            />
+          </label>
+          <FieldPicker value={input} fields={units} tags={tags} onChange={set} />
+          <TagChips
+            label="難易度"
+            tags={DIFFICULTIES}
+            selected={input.difficulty ? [DIFFICULTIES[input.difficulty - 1]] : []}
+            onToggle={(name) => {
+              const level = DIFFICULTIES.findIndex((d) => d === name) + 1;
+              set({ difficulty: level === input.difficulty ? null : level });
+            }}
           />
-          <Candidates
-            name="単元"
-            value={input.unit}
-            candidates={units.filter((u) => u.subject === input.subject).map((u) => u.unit)}
-            onPick={(unit) => set({ unit })}
-          />
-          <SourceField value={input} onChange={set} />
           <TagField value={input.tags} candidates={tags} onChange={(tags) => set({ tags })} />
+          <SourceField value={input} onChange={set} />
           <label className="block">
             <span className="label">
               出題意図（生徒のPDFには載りません。共有した問題では、ほかの先生に見えます）
@@ -255,6 +218,7 @@ function Editor({
           onChange={(body) => set({ body })}
         />
         <ContentCard
+          ref={solutionCard}
           solution
           label="解答"
           hint="解答のプリントに載ります。"
@@ -264,11 +228,7 @@ function Editor({
         <VisualPanel
           body={input.body}
           solution={input.solution}
-          onInsert={(link) => {
-            // カーソルを置いたことがなければ、解答の最後に入れる
-            const field = document.getElementById(SOLUTION_FIELD) as HTMLTextAreaElement | null;
-            set({ solution: insertBlock(input.solution, link, field?.selectionEnd || null) });
-          }}
+          onInsert={(link) => solutionCard.current?.insertBlock(link)}
         />
 
         <div
@@ -312,37 +272,6 @@ function Editor({
         </div>
       </fieldset>
     </form>
-  );
-}
-
-/** 登録済みの科目や単元。表記がそろうよう、欄の外に出し、押して選べるようにする */
-function Candidates({
-  name,
-  value,
-  candidates,
-  onPick,
-}: {
-  name: string;
-  value: string;
-  candidates: string[];
-  onPick: (value: string) => void;
-}) {
-  if (candidates.length === 0) return null;
-  return (
-    <div role="group" aria-label={`登録済みの${name}`} className="flex flex-wrap gap-1.5">
-      <span className="hint py-1">登録済みの{name}</span>
-      {candidates.map((c) => (
-        <button
-          key={c}
-          type="button"
-          className="chip"
-          aria-pressed={c === value}
-          onClick={() => onPick(c === value ? "" : c)}
-        >
-          {c}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -405,47 +334,5 @@ function SourceField({
         )}
       </div>
     </fieldset>
-  );
-}
-
-function ContentCard({
-  solution = false,
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  solution?: boolean;
-  label: string;
-  hint: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const preview = useDeferredValue(value);
-  return (
-    <section className="card space-y-4" aria-label={label}>
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 className="card-title">{label}</h2>
-        <p className="hint">{hint}</p>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <MarkdownField
-          id={solution ? SOLUTION_FIELD : undefined}
-          label={label}
-          value={value}
-          onChange={onChange}
-        />
-        <div role="group" aria-label={`${label}のプレビュー`} className="flex min-w-0 flex-col">
-          <p className="mb-2 flex min-h-8 items-center text-sm font-bold">プリントでの見え方</p>
-          <div className="min-h-56 flex-1 rounded border border-line p-5">
-            {preview.trim() ? (
-              <Content markdown={preview} solution={solution} />
-            ) : (
-              <p className="hint">左に入力すると、ここに表示されます。</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }

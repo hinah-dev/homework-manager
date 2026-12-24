@@ -1,3 +1,4 @@
+import { compareFields } from "./math-fields";
 import type { ProblemRow } from "./queries";
 
 export const SORT_KEYS = {
@@ -5,7 +6,7 @@ export const SORT_KEYS = {
   createdAt: "作成日",
   updatedAt: "更新日",
   title: "題名",
-  subject: "科目と単元",
+  subject: "科目と分野",
   difficulty: "難易度",
 } as const;
 
@@ -23,7 +24,8 @@ const text = (a: string, b: string) => a.localeCompare(b, "ja", { numeric: true 
 export function sortProblems<T extends Sortable>(problems: T[], { key, descending }: Sort): T[] {
   const compare = (a: T, b: T) => {
     if (key === "title") return text(a.title, b.title);
-    if (key === "subject") return text(a.subject, b.subject) || text(a.unit, b.unit);
+    if (key === "subject")
+      return text(a.subject, b.subject) || compareFields(a.subject, a.unit, b.unit);
     if (key === "number") return a.number - b.number;
     if (key === "difficulty") return (a.difficulty ?? 0) - (b.difficulty ?? 0);
     return Date.parse(a[key]) - Date.parse(b[key]);

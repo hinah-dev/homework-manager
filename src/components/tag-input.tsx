@@ -10,12 +10,15 @@ export function TagInput({
   placeholder,
   value,
   candidates,
+  suggested = candidates,
   onChange,
 }: {
   name: string;
   placeholder: string;
   value: string[];
   candidates: string[];
+  /** 何も入力していないときに出す候補 */
+  suggested?: string[];
   onChange: (value: string[]) => void;
 }) {
   const [text, setText] = useState("");
@@ -26,7 +29,9 @@ export function TagInput({
     setText("");
   };
   const query = text.trim().toLowerCase();
-  const matched = candidates.filter((c) => !value.includes(c) && c.toLowerCase().includes(query));
+  const matched = (query ? candidates : suggested).filter(
+    (c) => !value.includes(c) && c.toLowerCase().includes(query),
+  );
   const shown = matched.slice(0, MAX_CANDIDATES);
   return (
     <div className="space-y-2.5">

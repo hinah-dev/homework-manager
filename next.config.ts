@@ -13,8 +13,10 @@ const nextConfig: NextConfig = {
       "./node_modules/katex/dist/fonts/*.woff2",
       "./node_modules/@fontsource/noto-serif-jp/{400,700}.css",
       "./node_modules/@fontsource/noto-serif-jp/files/*-{400,700}-normal.woff2",
-      "./node_modules/@fontsource/noto-sans-jp/700.css",
-      "./node_modules/@fontsource/noto-sans-jp/files/*-700-normal.woff2",
+      "./node_modules/@fontsource/noto-sans-jp/{400,700}.css",
+      "./node_modules/@fontsource/noto-sans-jp/files/*-{400,700}-normal.woff2",
+      "./node_modules/@fontsource/source-code-pro/latin-{400,700}.css",
+      "./node_modules/@fontsource/source-code-pro/files/source-code-pro-latin-{400,700}-normal.woff2",
     ],
   },
 };

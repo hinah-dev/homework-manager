@@ -84,7 +84,6 @@ h2 { margin: 0 0 3mm; font: 700 12pt/1.6 "Noto Sans JP"; break-after: avoid; }
 h2 :is(.source, .author) { margin-left: .5em; font: 400 9.5pt/1.6 "Noto Serif JP"; }
 h2 .back { float: right; padding: 0 2.5mm; border: .25mm solid #000; border-radius: 1mm; color: inherit; font: 400 8.5pt/1.7 "Noto Serif JP"; text-decoration: none; }
 .body { padding-left: 1em; overflow-wrap: anywhere; }
-.body pre { white-space: pre-wrap; }
 .content .katex-display.wrap { text-align: left; }
 .content .katex-display.wrap > .katex { text-align: left; white-space: normal; }
 .content .katex-display.wrap .base { margin: .3em 0; }
@@ -168,7 +167,10 @@ ${kind === "problems" ? "" : contents}
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/noto-serif-jp/400.css">
 <link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/noto-serif-jp/700.css">
+<link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/noto-sans-jp/400.css">
 <link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/noto-sans-jp/700.css">
+<link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/source-code-pro/latin-400.css">
+<link rel="stylesheet" href="${ASSET_ORIGIN}/fonts/source-code-pro/latin-700.css">
 <link rel="stylesheet" href="${ASSET_ORIGIN}/katex/katex.min.css">
 <style>${CSS}</style></head>
 <body class="${input.onePerPage ? "one-per-page" : ""}">

@@ -13,7 +13,7 @@ export function normalizeMath(markdown: string): string {
   return markdown
     .replace(/\r\n?/g, "\n")
     .replace(
-      /^[ \t]*(```|~~~)[^]*?^[ \t]*\1|<svg[\s>][^]*?<\/svg>|(?<![\\$])\$\$(?!\$)([^]*?)(?<!\\)\$\$([，、。．,.]?)|(?<!\\)\\\[([^]*?)(?<!\\)\\\]([，、。．,.]?)|(?<!\\)\\\(([^]*?)(?<!\\)\\\)/gm,
+      /^[ \t]*(```|~~~)[^]*?^[ \t]*\1|`[^`\n]+`|<svg[\s>][^]*?<\/svg>|(?<![\\$])\$\$(?!\$)([^]*?)(?<!\\)\$\$([，、。．,.]?)|(?<!\\)\\\[([^]*?)(?<!\\)\\\]([，、。．,.]?)|(?<!\\)\\\(([^]*?)(?<!\\)\\\)/gm,
       (whole: string, fence, dollars, dollarsEnd, brackets, bracketsEnd, inline, offset, text) => {
         if (inline !== undefined) return `$${inline.trim()}$`;
         const tex: string | undefined = dollars ?? brackets;

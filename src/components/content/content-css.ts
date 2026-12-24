@@ -23,6 +23,15 @@ export const CONTENT_CSS = `
 .content p:has(> .visual) { text-indent: 0; }
 .content .visual { display: block; margin: 3mm 0; padding: 2mm 4mm; border: .25mm solid #000; break-inside: avoid; color: #000; font-size: 9pt; line-height: 1.7; text-align: left; text-decoration: none; }
 .content .visual b { font: 700 10.5pt/1.7 "Noto Sans JP", sans-serif; }
+/* 日本語の書体は、英数字の書体にない文字だけに使われる */
+.content :is(pre, code) { font-family: "Source Code Pro", "Noto Sans JP", monospace; }
+.content code { padding: 0 .3em; border-radius: .6mm; background: #eee; font-size: .92em; }
+.content pre { margin: 3mm 0; padding: 2.5mm 3mm; border: .25mm solid #888; border-radius: 1mm; background: #f6f6f6; box-decoration-break: clone; counter-reset: line; font-size: 9pt; line-height: 1.6; text-align: left; line-break: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.content pre code { padding: 0; background: none; font-size: inherit; }
+.content pre .line { display: block; position: relative; padding-left: 3em; break-inside: avoid; counter-increment: line; }
+.content pre .line::before { content: counter(line); position: absolute; left: 0; width: 1.8em; color: #666; text-align: right; }
+.content pre :is(.hljs-keyword, .hljs-built_in, .hljs-type) { font-weight: 700; }
+.content pre .hljs-comment { color: #555; }
 .content table { margin: 4mm auto; border-collapse: collapse; }
 .content :is(th, td) { padding: 1mm 4mm; border: .25mm solid #000; font-weight: 400; }
 .content blockquote { margin: 3mm 0; padding: 2.5mm 4mm; border: .25mm solid #000; }

@@ -20,7 +20,7 @@ type Result = { id: string } | { error: string };
 
 export async function saveProblem(id: string | null, input: ProblemInput): Promise<Result> {
   if (!input.subject.trim() || !input.unit.trim() || !input.title.trim()) {
-    return { error: "題名、科目、単元を入力してください。" };
+    return { error: "題名、科目、分野を入力してください。" };
   }
   const year = input.sourceYear;
   if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2200)) {

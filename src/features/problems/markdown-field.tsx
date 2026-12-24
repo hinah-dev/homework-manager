@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState, type RefObject } from "react";
 import { findFigurePlaceholder } from "@/components/content/figure-placeholder";
 import { createClient } from "@/lib/supabase/client";
 
@@ -18,20 +18,20 @@ const SNIPPETS = [
   ["別行の数式", "\n\n$$", "$$\n\n"],
   ["小問", "\n1. ", ""],
   ["解答欄", "$\\ans{", "}$"],
+  ["コード", "\n\n```python\n", "\n```\n\n"],
 ] as const;
 
 export function MarkdownField({
-  id,
+  ref: textarea,
   label,
   value,
   onChange,
 }: {
-  id?: string;
+  ref: RefObject<HTMLTextAreaElement | null>;
   label: string;
   value: string;
   onChange: (value: string) => void;
 }) {
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState<{ error: boolean; text: string } | null>(null);
 
   function insert(before: string, after = "") {
@@ -113,7 +113,6 @@ export function MarkdownField({
       )}
       <textarea
         ref={textarea}
-        id={id}
         aria-label={label}
         className="field min-h-56 flex-1 resize-y font-mono leading-relaxed"
         spellCheck={false}

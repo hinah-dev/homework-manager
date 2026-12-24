@@ -40,7 +40,7 @@ async function launch(): Promise<Browser> {
 
 async function readAsset(pathname: string) {
   const font = pathname.match(
-    /^\/fonts\/(noto-(?:serif|sans)-jp)\/((?:files\/)?[\w-]+\.(?:css|woff2|woff))$/,
+    /^\/fonts\/(noto-(?:serif|sans)-jp|source-code-pro)\/((?:files\/)?[\w-]+\.(?:css|woff2|woff))$/,
   );
   const katex = pathname.match(/^\/katex\/((?:fonts\/)?[\w.-]+\.(?:css|woff2|woff|ttf))$/);
   const file = font
