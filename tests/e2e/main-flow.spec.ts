@@ -30,7 +30,7 @@ async function addProblem(page: Page, title: string, body: string, solution: str
   await page.getByLabel("題名").fill(title);
   await page.getByLabel("科目", { exact: true }).fill("数学");
   await page.getByLabel("単元", { exact: true }).fill("微分");
-  await page.getByRole("textbox", { name: "問題文" }).fill(body);
+  await page.getByRole("textbox", { name: "問題文", exact: true }).fill(body);
   await page.getByRole("textbox", { name: "解答" }).fill(solution);
   await saveProblem(page, title);
   await page.getByRole("link", { name: title }).click();
@@ -80,6 +80,14 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.getByRole("link", { name: "問題管理", exact: true }).click();
   await page.getByText("志望校とタグで絞り込む").click();
   await page.getByRole("button", { name: `タグ${tag}` }).click();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "検索をリセット" }).click();
+  await expect(page.getByRole("button", { name: "検索をリセット" })).toHaveCount(0);
+  const subject = page.getByRole("group", { name: "科目" }).getByRole("button", { name: "数学" });
+  await subject.click();
+  await page.getByRole("group", { name: "単元" }).getByRole("button", { name: "微分" }).click();
+  await expect(subject).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("キーワード").fill(second);
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("編集途中です")).toHaveCount(0);
   // 使ったタグは、次の問題で候補に出る
@@ -228,16 +236,19 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
     .fill(`【題名】${tag}\n【科目】数学\n【単元】微分\n【問題文】\n\\(x^2\\) を微分せよ。`);
   await page.getByRole("button", { name: "取り込む" }).click();
   await expect(page.getByLabel("題名")).toHaveValue(tag);
-  await expect(page.getByRole("textbox", { name: "問題文" })).toHaveValue("$x^2$ を微分せよ。");
+  await expect(page.getByRole("textbox", { name: "問題文", exact: true })).toHaveValue(
+    "$x^2$ を微分せよ。",
+  );
 
   // 解答の途中のHTMLは、その場所のリンクになる
   await page
     .getByLabel("AIの出力")
     .fill(
-      `【解答】\nまず図を見る。\n<!doctype html><html><head><title>図${tag}</title></head><body>a</body></html>\n次に解く。`,
+      `【出題意図】AIの意図\n【解答】\nまず図を見る。\n<!doctype html><html><head><title>図${tag}</title></head><body>a</body></html>\n次に解く。`,
     );
   await page.getByRole("button", { name: "この問題に取り込む" }).click();
   await expect(page.getByText("動かせる図も1つ公開しました")).toBeVisible();
+  await expect(page.getByLabel("出題意図（")).toHaveValue("AIの意図");
   await expect(page.getByRole("textbox", { name: "解答", exact: true })).toHaveValue(
     /^まず図を見る。\n\n\[動かせる図：図.*\]\(visual:.*\)\n\n次に解く。$/,
   );
@@ -274,7 +285,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(page.getByText("保存しました。")).toBeVisible();
 
   // 類題のプロンプトには、元の問題と解答と、自由に書いた指示が入る
-  await page.getByLabel("AIへの特別な指示").fill(`指示 ${tag}`);
+  await page.getByLabel("問題文、出題意図、AIへの指示").fill(`指示 ${tag}`);
   await page.getByRole("button", { name: "この問題の類題を作る" }).click();
   await expect(page.getByText("この問題は変わりません。")).toBeVisible();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
@@ -303,7 +314,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(row("元")).toContainText("定期試験");
   await page.getByRole("link", { name: "新しい問題" }).click();
   await expect(page.getByLabel("題名")).toHaveValue("");
-  await expect(page.getByLabel("AIへの特別な指示")).toHaveValue("");
+  await expect(page.getByLabel("問題文、出題意図、AIへの指示")).toHaveValue("");
   await page.getByRole("link", { name: "問題管理", exact: true }).click();
   page.on("dialog", (dialog) => dialog.accept());
   await row("類題").getByRole("button", { name: "下書きを破棄" }).click();
@@ -315,7 +326,7 @@ test("書きかけの問題は一覧に残り、類題の取り込み、破棄�
   await expect(page.getByText("1問の内容と難易度を入れた")).toBeVisible();
   const variety = await page.evaluate(() => navigator.clipboard.readText());
   expect(variety).toContain("$x^2=1$ を解け。");
-  // 特別な指示は、その問題だけで使う
+  // ①に書いた内容は、その問題だけで使う
   expect(variety).not.toContain(`指示 ${tag}`);
 
   // 編集の破棄
@@ -423,15 +434,15 @@ test("生徒の基本情報と、問題の参考元を登録する", async ({ pa
   await expect(page.getByText("「東大 2026年 参考」と載ります")).toBeVisible();
   await page.getByLabel("改", { exact: true }).check();
   await page.getByRole("button", { name: "3年", exact: true }).click();
-  await page.getByLabel("出題意図").fill(`意図 ${tag}`);
+  await page.getByLabel("出題意図（").fill(`意図 ${tag}`);
   // 描き直せなかった図の場所には、貼り付けた画像が入る
-  await page.getByRole("textbox", { name: "問題文" }).fill("前\n（図：写真）\n後");
+  await page.getByRole("textbox", { name: "問題文", exact: true }).fill("前\n（図：写真）\n後");
   await expect(page.getByText("「（図：写真）」に図の画像が必要です。")).toBeVisible();
   await page
     .getByLabel("画像")
     .first()
     .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByRole("textbox", { name: "問題文" })).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "問題文", exact: true })).toHaveValue(
     /^前\n\n!\[図\]\(img:.*\)\n\n後$/,
   );
   await expect(page.getByText("図の画像が必要です。")).toHaveCount(0);

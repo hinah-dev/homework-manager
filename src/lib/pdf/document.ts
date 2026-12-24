@@ -76,6 +76,7 @@ body { margin: 0; color: #000; font: 10.5pt/1.95 "Noto Serif JP"; text-align: ju
 .meta :last-child { margin-left: auto; }
 section + header { break-before: page; }
 section { margin-top: 8mm; }
+.cover + section { margin-top: 0; }
 .keep-together { break-inside: avoid; }
 /* 解答は、いつも大問ごとにページを改める */
 :is(.one-per-page section, .solution) + section { break-before: page; margin-top: 0; }
@@ -123,6 +124,7 @@ export function buildPdfHtml(kind: PdfKind, input: PdfInput): string {
       .join("");
 
   // 問題と解答は同じ見出しにして、並べたときに組だと分かるようにする
+  // 解答だけの冊子では、表紙と同じ内容なので省く
   const header = (suffix: string) => `<header>
 <h1 class="title">${escapeHtml(input.title)}${suffix}</h1>
 <p class="meta">${input.dueOn ? `<span>提出期限　${formatDate(input.dueOn)}</span>` : ""}<span>氏名　${escapeHtml(input.studentName)}</span></p>
@@ -158,7 +160,7 @@ ${kind === "problems" ? "" : contents}
     kind === "problems"
       ? cover("") + problems()
       : kind === "solutions"
-        ? cover("　解答") + solutions()
+        ? cover("　解答") + sections("solution")
         : cover("") + problems() + solutions();
 
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">

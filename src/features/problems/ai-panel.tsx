@@ -14,7 +14,7 @@ import {
 } from "./ai-import";
 
 const CLOSED_KEY = "ai-panel-closed";
-/** 特別な指示は、画面を移っても消えないよう、タブを閉じるまで残す */
+/** ①に書いた内容は、画面を移っても消えないよう、タブを閉じるまで残す */
 const EXTRA_PREFIX = "ai-extra:";
 
 export function AiPanel({
@@ -25,7 +25,7 @@ export function AiPanel({
   onImport,
   onImportAsNew,
 }: {
-  /** 特別な指示を、問題ごとに分けて残すための名前 */
+  /** ①に書いた内容を、問題ごとに分けて残すための名前 */
   extraKey: string;
   units: { subject: string; unit: string }[];
   tags: string[];
@@ -113,13 +113,15 @@ export function AiPanel({
           <div className="space-y-2">
             <p className="flex items-start gap-2">
               <span className="step">1</span>
-              AIへの特別な指示があれば書く（なくてもよい）
+              問題文、出題意図、AIへの指示を書く（なくてもよい）
             </p>
             <textarea
               className="field text-sm"
-              aria-label="AIへの特別な指示"
-              placeholder="例: 高専3年生の基礎固め用に、公式の導き方から説明する"
-              rows={4}
+              aria-label="問題文、出題意図、AIへの指示"
+              placeholder={
+                "例:\n問題文: ∫ x/(x²+1) dx を求めよ\n出題意図: 置換積分に気付けるかを見る\n指示: 高専3年生の基礎固め用に、公式の導き方から説明する"
+              }
+              rows={5}
               value={extra}
               onChange={(e) => changeExtra(e.target.value)}
             />
@@ -138,7 +140,7 @@ export function AiPanel({
                   className="btn btn-small btn-danger"
                   onClick={() => changeExtra("")}
                 >
-                  指示を消す
+                  書いた内容を消す
                 </button>
               )}
             </div>
@@ -172,7 +174,7 @@ export function AiPanel({
                   setSimilar(false);
                   void copy(
                     prompt,
-                    "プロンプトをコピーしました。問題の写真や文章と一緒に送ってください。",
+                    `プロンプトをコピーしました。${extra.trim() ? "①に問題文を書いていなければ、" : ""}問題の写真や文章と一緒に送ってください。`,
                   );
                 }}
               >

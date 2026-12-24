@@ -35,14 +35,14 @@ describe("PDF", () => {
     expect(problems).toContain("2027年1月8日");
   });
 
-  test("問題と解答に、同じ見出しと生徒の氏名を入れる", () => {
+  test("問題の初めに題と氏名を入れ、解答だけの冊子では表紙に任せて省く", () => {
     const header = (kind: "problems" | "solutions" | "both") =>
       [...buildPdfHtml(kind, input).matchAll(/<header>[^]*?<\/header>/g)].map((m) => m[0]);
     const [problems] = header("problems");
-    const [solutions] = header("solutions");
     expect(problems).toContain("氏名　山田 &lt;太郎&gt;");
-    expect(solutions.replace("　解答", "")).toBe(problems);
-    expect(header("both")).toEqual([problems, solutions]);
+    expect(header("solutions")).toEqual([]);
+    expect(header("both")[0]).toBe(problems);
+    expect(header("both")).toHaveLength(2);
   });
 
   test("表紙に、注意事項、連絡のお願い、著作権を載せる", () => {
@@ -64,9 +64,9 @@ describe("PDF", () => {
 
   test("作成者の名前を、表紙でなく、問題と解答の各問に載せる", () => {
     for (const kind of ["problems", "solutions"] as const) {
-      const [cover, main] = buildPdfHtml(kind, input).split("<header>");
+      const [cover, main] = buildPdfHtml(kind, input).split("第1問<span");
       expect(cover).not.toContain("花子");
-      expect(main).toMatch(/第1問<span class="author">作成：教師 &lt;花子&gt;<\/span><\/h2>/);
+      expect(main).toMatch(/^ class="author">作成：教師 &lt;花子&gt;<\/span><\/h2>/);
       expect(main).toContain("第2問</h2>");
     }
   });

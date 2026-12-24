@@ -10,6 +10,7 @@ ${"```"}
 【単元】微分
 【難易度】応用
 【タグ】増減表、合成関数, 増減表
+【出題意図】増減表を正しく書けるか。
 【問題文】
 関数 \(f(x)=x^2e^{-x}\) の極値を求めよ。
 
@@ -26,6 +27,7 @@ ${"```"}
     unit: "微分",
     difficulty: 3,
     tags: ["増減表", "合成関数"],
+    intent: "増減表を正しく書けるか。",
     body: "関数 $f(x)=x^2e^{-x}$ の極値を求めよ。\n\n1. $f'(x)$ を求めよ。",
     solution: "$$\n\\begin{aligned} a &= b \\\\[2pt] &= c \\end{aligned}\n$$",
   });
@@ -60,7 +62,7 @@ test("プロンプトに、登録済みの科目、単元、タグを入れる",
   });
   expect(prompt).toContain("- 数学: 微分、積分");
   expect(prompt).toContain("タグ: 増減表\n");
-  expect(prompt).toContain("優先してください。\n理論から説明する");
+  expect(prompt).toMatch(/# 先生が書いたこと\n.*\n理論から説明する/);
 });
 
 test("解答を段落に分けさせ、頼んだときだけ動かせる図の指示を入れる", () => {
@@ -68,8 +70,10 @@ test("解答を段落に分けさせ、頼んだときだけ動かせる図の�
   const prompt = buildPrompt(known);
   expect(prompt).toContain("「【理論】」と「【解説】」の2つの段落に分ける");
   expect(prompt).not.toContain("動かせる図");
+  expect(prompt).not.toContain("先生が書いたこと");
+  expect(prompt).toContain("$\\boxed{x=1}$");
   const visual = buildPrompt({ ...known, visual: true, extra: "(1) に入れる" });
-  expect(visual).toMatch(/# 動かせる図[^]*Three\.js[^]*# 特別な指示[^]*\(1\) に入れる/);
+  expect(visual).toMatch(/# 動かせる図[^]*Three\.js[^]*# 先生が書いたこと[^]*\(1\) に入れる/);
 });
 
 test("解答の中の【理論】【解説】【解答】では、欄を分けない", () => {

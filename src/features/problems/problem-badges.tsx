@@ -10,16 +10,8 @@ const MAX_TAGS = 3;
 /** 科目、単元、学年、用途を大きく出し、難易度やタグは小さくまとめる */
 export function ProblemBadges({ problem: p }: { problem: ProblemRow }) {
   const { purposes, grades, schools, others } = groupTags(p.tags);
-  const details = [
-    p.difficulty && `難易度：${difficultyName(p.difficulty)}`,
-    ...schools.map((s) => `志望校：${tagLabel(s)}`),
-    others.length > 0 &&
-      `タグ：${others.slice(0, MAX_TAGS).join("、")}${
-        others.length > MAX_TAGS ? ` ほか${others.length - MAX_TAGS}個` : ""
-      }`,
-  ].filter(Boolean);
   return (
-    <span className="block space-y-1.5">
+    <span className="block space-y-2">
       <span className="flex flex-wrap items-center gap-2">
         <span className={`fact text-white ${subjectColor(p.subject).badge}`}>{p.subject}</span>
         <span className="fact border border-neutral-500">{p.unit}</span>
@@ -36,11 +28,19 @@ export function ProblemBadges({ problem: p }: { problem: ProblemRow }) {
             {tag}
           </span>
         ))}
+      </span>
+      <span className="flex flex-wrap items-center gap-1.5">
         {!p.mine && <span className="badge badge-tag">作成：{p.author || "名前なし"}</span>}
         {p.mine && p.shared && <span className="badge badge-tag">共有中</span>}
-        {p.sourceSchool && <span className="badge badge-source">{sourceLabel(p)}</span>}
+        {p.difficulty && <span className="badge">難易度：{difficultyName(p.difficulty)}</span>}
+        {p.sourceSchool && <span className="badge">{sourceLabel(p)}</span>}
+        {[...schools, ...others.slice(0, MAX_TAGS)].map((tag) => (
+          <span key={tag} className="badge badge-outline">
+            {tagLabel(tag)}
+          </span>
+        ))}
+        {others.length > MAX_TAGS && <span className="hint">ほか{others.length - MAX_TAGS}個</span>}
       </span>
-      {details.length > 0 && <span className="hint block">{details.join("　")}</span>}
       {p.intent && <span className="hint line-clamp-2">出題意図：{p.intent}</span>}
     </span>
   );

@@ -1,7 +1,9 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { DifficultyOptions } from "./difficulty";
 import {
+  EMPTY_FILTER,
   GRADE_TAGS,
   groupTags,
   PURPOSE_TAGS,
@@ -25,6 +27,7 @@ export function FilterFields({
   // 選択中のタグは、科目を変えて候補から外れても、外せるように残す
   const groups = groupTags(unique([...rankTags(inSubject), ...value.tags]));
   const chosen = [...groups.schools, ...groups.others].filter((t) => value.tags.includes(t)).length;
+  const filtering = JSON.stringify(value) !== JSON.stringify(EMPTY_FILTER);
   const toggle = (tag: string) =>
     onChange({
       ...value,
@@ -32,9 +35,9 @@ export function FilterFields({
     });
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_9rem_11rem_10rem]">
+      <div className="flex flex-wrap gap-2">
         <input
-          className="field col-span-2 sm:col-span-1"
+          className="field min-w-0 flex-1 basis-72"
           type="search"
           autoComplete="off"
           aria-label="キーワード"
@@ -43,29 +46,7 @@ export function FilterFields({
           onChange={(e) => onChange({ ...value, q: e.target.value })}
         />
         <select
-          className="field"
-          aria-label="科目"
-          value={value.subject}
-          onChange={(e) => onChange({ ...value, subject: e.target.value, unit: "" })}
-        >
-          <option value="">すべての科目</option>
-          {subjects.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <select
-          className="field"
-          aria-label="単元"
-          value={value.unit}
-          onChange={(e) => onChange({ ...value, unit: e.target.value })}
-        >
-          <option value="">すべての単元</option>
-          {unique(inSubject.map((p) => p.unit)).map((u) => (
-            <option key={u}>{u}</option>
-          ))}
-        </select>
-        <select
-          className="field col-span-2 sm:col-span-1"
+          className="field w-auto"
           aria-label="難易度"
           value={value.difficulty ?? ""}
           onChange={(e) =>
@@ -75,20 +56,42 @@ export function FilterFields({
           <option value="">すべての難易度</option>
           <DifficultyOptions />
         </select>
+        {problems.some((p) => !p.mine) && (
+          <select
+            className="field w-auto"
+            aria-label="作成者"
+            value={value.author}
+            onChange={(e) =>
+              onChange({ ...value, author: e.target.value as ProblemFilter["author"] })
+            }
+          >
+            <option value="">すべての先生の問題</option>
+            <option value="mine">自分の問題</option>
+            <option value="others">ほかの先生の問題</option>
+          </select>
+        )}
+        {filtering && (
+          <button type="button" className="btn" onClick={() => onChange(EMPTY_FILTER)}>
+            <Icon name="close" />
+            検索をリセット
+          </button>
+        )}
       </div>
-      {problems.some((p) => !p.mine) && (
-        <select
-          className="field w-auto"
-          aria-label="作成者"
-          value={value.author}
-          onChange={(e) =>
-            onChange({ ...value, author: e.target.value as ProblemFilter["author"] })
-          }
-        >
-          <option value="">すべての先生の問題</option>
-          <option value="mine">自分の問題</option>
-          <option value="others">ほかの先生の問題</option>
-        </select>
+      <TagChips
+        label="科目"
+        tags={subjects}
+        selected={[value.subject]}
+        onToggle={(subject) =>
+          onChange({ ...value, subject: subject === value.subject ? "" : subject, unit: "" })
+        }
+      />
+      {(value.subject || subjects.length === 1) && (
+        <TagChips
+          label="単元"
+          tags={unique(inSubject.map((p) => p.unit))}
+          selected={[value.unit]}
+          onToggle={(unit) => onChange({ ...value, unit: unit === value.unit ? "" : unit })}
+        />
       )}
       <TagChips label="用途" tags={PURPOSE_TAGS} selected={value.tags} onToggle={toggle} />
       <TagChips label="学年" tags={GRADE_TAGS} selected={value.tags} onToggle={toggle} />

@@ -71,12 +71,19 @@ function Editor({
   };
 
   /** 用途と志望校は教師が付けるので、取り込んでも残す */
-  const withPresetTags = (parsed: Partial<ProblemInput>) => ({
+  const withOwnValues = (parsed: Partial<ProblemInput>) => ({
     ...parsed,
     ...(parsed.tags && {
       tags: unique([...input.tags.filter(isPresetTag), ...parsed.tags]),
     }),
   });
+
+  /** この問題に取り込む。自分で書いた出題意図は、AIの文で上書きしない */
+  const importHere = (parsed: Partial<ProblemInput>) =>
+    set({
+      ...withOwnValues(parsed),
+      ...(input.intent.trim() && { intent: input.intent }),
+    });
 
   function importAsNew(parsed: Partial<ProblemInput>) {
     const name = crypto.randomUUID();
@@ -86,7 +93,7 @@ function Editor({
       ...{ subject, unit, difficulty, tags: input.tags.filter(isPresetTag) },
       ...{ sourceSchool, sourceYear, adapted },
     };
-    if (writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withPresetTags(parsed) })) {
+    if (writeDraft(newDraftKey(name), EMPTY, { ...patch, ...withOwnValues(parsed) })) {
       router.push(newProblemUrl(name));
     } else {
       setMessage({ error: true, text: "この端末に下書きを残せないため、取り込めませんでした。" });
@@ -165,7 +172,7 @@ function Editor({
           units={units}
           tags={tags}
           input={input}
-          onImport={(parsed) => set(withPresetTags(parsed))}
+          onImport={importHere}
           onImportAsNew={importAsNew}
         />
         <section className="card space-y-5">
@@ -265,7 +272,7 @@ function Editor({
         />
 
         <div
-          className={`sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t px-4 py-3 sm:mx-0 sm:rounded-t-lg sm:border-x ${
+          className={`sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-y px-4 py-3 sm:mx-0 sm:rounded-lg sm:border-x ${
             dirty ? "border-amber-400 bg-amber-50" : "border-line bg-white"
           }`}
         >
@@ -308,7 +315,7 @@ function Editor({
   );
 }
 
-/** 登録済みの科目や単元。表記がそろうよう、まだ書いていないときだけ、欄の外にボタンで出す */
+/** 登録済みの科目や単元。表記がそろうよう、欄の外に出し、押して選べるようにする */
 function Candidates({
   name,
   value,
@@ -320,12 +327,18 @@ function Candidates({
   candidates: string[];
   onPick: (value: string) => void;
 }) {
-  if (value.trim() || candidates.length === 0) return null;
+  if (candidates.length === 0) return null;
   return (
     <div role="group" aria-label={`登録済みの${name}`} className="flex flex-wrap gap-1.5">
       <span className="hint py-1">登録済みの{name}</span>
       {candidates.map((c) => (
-        <button key={c} type="button" className="chip" onClick={() => onPick(c)}>
+        <button
+          key={c}
+          type="button"
+          className="chip"
+          aria-pressed={c === value}
+          onClick={() => onPick(c === value ? "" : c)}
+        >
           {c}
         </button>
       ))}
