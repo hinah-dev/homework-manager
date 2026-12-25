@@ -125,6 +125,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await page.getByLabel("キーワード").fill(tag);
   await page.getByRole("checkbox", { name: first }).check();
   await page.getByRole("checkbox", { name: second }).check();
+  await page.getByRole("button", { name: "選んだ2問と設定" }).click();
   await page.getByRole("button", { name: `${second}を上へ` }).click();
   // 出題日は今日から始まり、変えるとPDFの名前と表題も変わる
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
@@ -188,7 +189,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
 
   // 次に選ぶとき、出題済みだと分かる
   await page.getByRole("link", { name: "複製して新しい宿題を作る" }).click();
-  await expect(page.getByText("（2問）")).toBeVisible();
+  await expect(page.getByRole("button", { name: "選んだ2問と設定" })).toBeVisible();
   await page.getByLabel("キーワード").fill(tag);
   await expect(page.getByText("出題済み")).toHaveCount(2);
   await expect(page.getByText(`${student}　2027/01/05`)).toHaveCount(2);
@@ -235,7 +236,10 @@ test("数式に誤りがあれば、宿題を記録せずに知らせる", async
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/);
   await page.getByRole("main").getByRole("link", { name: "宿題を作る" }).click();
-  await page.getByRole("checkbox", { name: `誤り ${tag}` }).check();
+  // 題名は出さず、カードの問題文を押しても選べる
+  const choice = page.getByRole("checkbox", { name: `誤り ${tag}` });
+  await page.getByRole("listitem").filter({ has: choice }).click();
+  await expect(choice).toBeChecked();
   await page.getByRole("button", { name: "PDFを作る" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText(`「誤り ${tag}」の問題文`);
   await page.goto("/assignments");
@@ -614,6 +618,7 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   await page.getByRole("link", { name: "編集", exact: true }).click();
   await page.getByLabel("出題日").fill("2026-02-03");
   await page.getByRole("checkbox", { name: `後 ${tag}` }).check();
+  await page.getByRole("button", { name: "選んだ2問と設定" }).click();
   await page.getByRole("button", { name: `後 ${tag}を上へ` }).click();
   await page.getByRole("button", { name: "保存してPDFを作り直す" }).click();
   await expect(page).toHaveURL(url, { timeout: 30_000 });

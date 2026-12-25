@@ -12,8 +12,8 @@ import { EMPTY_FILTER, filterProblems } from "./filter";
 import { splitGenres } from "./genres";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
-import { ProblemDetails, ProblemIntent, ProblemPlace } from "./problem-badges";
-import { ProblemPreview } from "./problem-preview";
+import { ProblemIntent } from "./problem-badges";
+import { ProblemCardBody } from "./problem-card-body";
 import { PurgeButton } from "./purge-button";
 import type { ProblemRow } from "./queries";
 import { sortProblems, type Sort } from "./sort";
@@ -180,16 +180,9 @@ function ProblemCard({
     <li
       className={`card relative min-w-0 space-y-4 border-l-6 py-4 hover:border-accent ${editing ? "card-draft" : ""} ${subjectColor(p.subject).border}`}
     >
-      <div className="grid gap-x-6 gap-y-3 md:grid-cols-[minmax(12rem,1fr)_4fr]">
-        <div className="min-w-0 space-y-3">
-          <ProblemPlace problem={p} />
-          <ProblemDetails problem={p} />
-          {editing && <span className="badge badge-draft">編集途中です（未保存）</span>}
-        </div>
-        <div className="min-w-0 border-line md:border-l md:pl-6">
-          <ProblemPreview title={p.title} body={p.body} opened={opened} onToggle={onToggle} />
-        </div>
-      </div>
+      <ProblemCardBody problem={p} opened={opened} onToggle={onToggle}>
+        {editing && <span className="badge badge-draft">編集途中です（未保存）</span>}
+      </ProblemCardBody>
       <div className="grid items-center gap-x-8 gap-y-3 border-t border-line pt-3 md:grid-cols-[1fr_auto_auto]">
         <div className="min-w-0 max-md:empty:hidden">
           <ProblemIntent clamp problem={p} />

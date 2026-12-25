@@ -1,6 +1,15 @@
 /** 更新の記録。新しいものを上に足す */
 export const RELEASES: { version: string; date: string; title: string; items: string[] }[] = [
   {
+    version: "2.9",
+    date: "2026-12-26",
+    title: "宿題を作る画面",
+    items: [
+      "問題を、問題一覧と同じカードで、問題文を見ながら選べます。カードのどこを押しても選べます。",
+      "出題日、提出期限、「PDFを作る」を、画面の下に固定しました。問題の順番とPDFの設定は、帯の「選んだ○問と設定」から開きます。",
+    ],
+  },
+  {
     version: "2.8",
     date: "2026-12-26",
     title: "問題一覧の配置",
