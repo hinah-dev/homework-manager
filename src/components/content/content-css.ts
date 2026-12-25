@@ -26,8 +26,12 @@ export const CONTENT_CSS = `
 .content .question > :last-child, .content .question > ol > li:last-child, .content .question > ol > li > :last-child { margin-bottom: 0; }
 .content .question + h2 { margin-top: 4mm; padding-top: 0; border-top: 0; }
 .content p:has(> .visual) { text-indent: 0; }
-.content .visual { display: block; margin: 3mm 0; padding: 2mm 4mm; border: .25mm solid #000; break-inside: avoid; color: #000; font-size: 9pt; line-height: 1.7; text-align: left; text-decoration: none; }
-.content .visual b { font: 700 10.5pt/1.7 "Noto Sans JP", sans-serif; }
+/* 冊子は黒一色だが、押せる図だけは見落とさないように色を付ける。白黒で刷っても枠と三角で分かる */
+.content .visual { display: block; position: relative; margin: 4mm 0; padding: 2.5mm 4mm 3mm 17mm; border: .5mm solid #1257c4; border-left-width: 2mm; border-radius: 1.5mm; background: #e6f0ff; break-inside: avoid; color: #0b3d91; font-size: 9pt; line-height: 1.7; text-align: left; text-decoration: none; }
+.content .visual::before { content: ""; position: absolute; left: 4mm; top: calc(50% - 4.5mm); width: 9mm; height: 9mm; border-radius: 50%; background: #1257c4; }
+.content .visual::after { content: ""; position: absolute; left: 7.4mm; top: calc(50% - 2mm); border: 2mm solid transparent; border-right-width: 0; border-left: 3.2mm solid #fff; }
+.content .visual b { font: 700 11.5pt/1.7 "Noto Sans JP", sans-serif; }
+.content .visual .open { display: inline-block; margin-top: .5mm; padding: 0 3mm; border-radius: 3mm; background: #1257c4; color: #fff; font: 700 9pt/1.8 "Noto Sans JP", sans-serif; }
 /* 日本語の書体は、英数字の書体にない文字だけに使われる */
 .content :is(pre, code) { font-family: "Source Code Pro", "Noto Sans JP", monospace; }
 .content code { padding: 0 .3em; border-radius: .6mm; background: #eee; font-size: .92em; }

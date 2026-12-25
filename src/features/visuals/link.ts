@@ -13,6 +13,16 @@ export const visualIds = (markdown: string) => [
   ),
 ];
 
+/** 図へのリンクの、番号と題名。出てくる順 */
+export function visualLinks(markdown: string): { id: string; title: string }[] {
+  const link = new RegExp(`\\[([^\\]\\n]*)\\]\\(${VISUAL_SCHEME}([0-9a-f-]{36})\\)`, "g");
+  const titles = new Map<string, string>();
+  for (const [, title, id] of markdown.matchAll(link)) {
+    if (!titles.has(id)) titles.set(id, title.replace(/^動かせる図[：:]\s*/, ""));
+  }
+  return [...titles].map(([id, title]) => ({ id, title }));
+}
+
 /** 置く行の下に入れる。行を決めていなければ最後に入れる */
 export function insertBlock(text: string, block: string, cursor: number | null): string {
   const lineEnd = cursor === null ? -1 : text.indexOf("\n", cursor);

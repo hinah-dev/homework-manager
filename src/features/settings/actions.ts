@@ -43,6 +43,27 @@ export async function saveCover(_: State, form: FormData): Promise<State> {
   return { error: false, text: "保存しました。次に作る宿題から使います。" };
 }
 
+/** 生徒へ送るメッセージに、毎回添える文 */
+export async function saveMessageNote(_: State, form: FormData): Promise<State> {
+  const note = String(form.get("note") ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: true, text: "ログインし直してください。" };
+  const { data, error } = await supabase
+    .from("teachers")
+    .update({ message_note: note })
+    .eq("user_id", auth.user.id)
+    .select("user_id");
+  if (error || data.length === 0) {
+    console.error("saveMessageNote", error);
+    return { error: true, text: "保存できませんでした。" };
+  }
+  revalidatePath("/", "layout");
+  return { error: false, text: "保存しました。" };
+}
+
 /** 先生のアカウントを作り、初めのパスワードを1度だけ返す */
 export async function addTeacher(_: AddTeacherState, form: FormData): Promise<AddTeacherState> {
   const fullName = String(form.get("fullName") ?? "").trim();

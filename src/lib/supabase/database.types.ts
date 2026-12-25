@@ -394,6 +394,7 @@ export type Database = {
           disabled_at: string | null;
           contact_note: string | null;
           full_name: string;
+          message_note: string;
           problem_notes: string | null;
           question_note: string | null;
           solution_notes: string | null;
@@ -405,6 +406,7 @@ export type Database = {
           disabled_at?: string | null;
           contact_note?: string | null;
           full_name?: string;
+          message_note?: string;
           problem_notes?: string | null;
           question_note?: string | null;
           solution_notes?: string | null;
@@ -415,6 +417,7 @@ export type Database = {
           disabled_at?: string | null;
           contact_note?: string | null;
           full_name?: string;
+          message_note?: string;
           problem_notes?: string | null;
           question_note?: string | null;
           solution_notes?: string | null;

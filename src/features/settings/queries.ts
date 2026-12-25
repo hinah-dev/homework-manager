@@ -6,7 +6,9 @@ import { currentUserId, type Supabase } from "@/lib/supabase/server";
 export async function getProfile(supabase: Supabase) {
   const { data, error } = await supabase
     .from("teachers")
-    .select("full_name, is_admin, problem_notes, solution_notes, contact_note, question_note")
+    .select(
+      "full_name, is_admin, problem_notes, solution_notes, contact_note, question_note, message_note",
+    )
     .eq("user_id", await currentUserId(supabase))
     .single();
   if (error) throw error;
@@ -16,7 +18,12 @@ export async function getProfile(supabase: Supabase) {
     contactNote: data.contact_note ?? DEFAULT_COVER.contactNote,
     questionNote: data.question_note ?? DEFAULT_COVER.questionNote,
   };
-  return { fullName: data.full_name, isAdmin: data.is_admin, cover };
+  return {
+    fullName: data.full_name,
+    isAdmin: data.is_admin,
+    cover,
+    messageNote: data.message_note,
+  };
 }
 
 export type Teacher = { id: string; name: string; isAdmin: boolean; disabled: boolean };

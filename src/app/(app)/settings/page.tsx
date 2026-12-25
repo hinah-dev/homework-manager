@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { logout } from "@/app/login/actions";
 import { CoverForm } from "@/features/settings/cover-form";
+import { MessageForm } from "@/features/settings/message-form";
 import { PasswordForm } from "@/features/settings/password-form";
 import { getProfile, listTeachers } from "@/features/settings/queries";
 import { TeacherForm } from "@/features/settings/teacher-form";
@@ -32,6 +33,10 @@ export default async function SettingsPage() {
       <section className="card space-y-4">
         <h2 className="card-title">名前とPDFの表紙</h2>
         <CoverForm cover={profile.cover} fullName={profile.fullName} />
+      </section>
+      <section id="message" className="card space-y-4">
+        <h2 className="card-title">生徒へ送るメッセージ</h2>
+        <MessageForm note={profile.messageNote} />
       </section>
       <section className="card space-y-4">
         <h2 className="card-title">パスワードの変更</h2>

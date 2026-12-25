@@ -82,7 +82,12 @@ function rehypeSafeUrls(options: { imageBase: string; siteUrl: string }) {
             children: [
               { type: "element", tagName: "b", properties: {}, children: node.children },
               { type: "element", tagName: "br", properties: {}, children: [] },
-              { type: "text", value: "ここを押すと開きます。" },
+              {
+                type: "element",
+                tagName: "span",
+                properties: { className: ["open"] },
+                children: [{ type: "text", value: "ここを押すと、図を動かせます" }],
+              },
             ],
           },
         ];

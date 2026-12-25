@@ -451,7 +451,7 @@ test("設定した名前と注意事項を、読み込み直しても使う", as
   await page.getByLabel("名前（あなたの問題").fill("教師 花子");
   await expect(page.getByText("著作権は，各問題の作成者に帰属します")).toBeVisible();
   await page.getByLabel("宿題の注意事項").fill("一行目\n二行目");
-  await page.getByRole("button", { name: "保存" }).click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByText("保存しました。")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("名前（あなたの問題")).toHaveValue("教師 花子");
@@ -583,10 +583,12 @@ try { document.cookie; } catch { document.querySelector("#cookie").textContent =
   expect((await student.reload())!.status()).toBe(404);
 });
 
-test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全に消す", async ({ page }) => {
+test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全に消す", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
-  await addProblem(page, `前 ${tag}`, "$x$ を求めよ。", "$1$");
+  const visual = crypto.randomUUID();
+  await addProblem(page, `前 ${tag}`, "$x$ を求めよ。", `[動かせる図：円](visual:${visual})`);
   await addProblem(page, `後 ${tag}`, "$y$ を求めよ。", "$2$");
   await page.goto("/students");
   await openStudentForm(page);
@@ -659,6 +661,25 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   await expect(overview).toBeVisible();
   await page.getByRole("button", { name: "全員" }).click();
   await expect(overview).toHaveCount(0);
+
+  // 設定した文を添えて、生徒へ送る文をコピーする
+  await page.goto("/settings");
+  await page.getByLabel("毎回添える文").fill(`添える文 ${tag}`);
+  await page.getByRole("button", { name: "メッセージを保存" }).click();
+  await expect(page.getByText("保存しました。")).toBeVisible();
+  await page.goto("/assignments");
+  await page.getByRole("button", { name: `生徒 ${tag}さんへ送るメッセージを作る` }).click();
+  await expect(page.getByLabel("送る文")).toHaveValue(
+    new RegExp(`■ 宿題のPDF[^]*添える文 ${tag}$`),
+  );
+  await page.getByRole("button", { name: "解答だけを渡す" }).click();
+  await page.getByRole("button", { name: "コピー", exact: true }).click();
+  await expect(page.getByText("コピーしました。")).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("■ 解答のPDF");
+  // 並べ替えて第2問になっている
+  expect(copied).toMatch(new RegExp(`第2問 円\\nhttp.*/v/${visual}`));
+  expect(copied).not.toContain("■ 宿題のPDF");
 
   await page.getByRole("link", { name: "更新情報" }).click();
   await expect(page.getByText("ver 1.0", { exact: true })).toBeVisible();
