@@ -87,19 +87,68 @@ export type Database = {
           },
         ];
       };
+      assignment_results: {
+        Row: {
+          assignment_id: string;
+          problem_id: string;
+          solved: boolean | null;
+          student_id: string;
+          understanding: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignment_id: string;
+          problem_id: string;
+          solved?: boolean | null;
+          student_id: string;
+          understanding: string;
+          updated_at?: string;
+        };
+        Update: {
+          assignment_id?: string;
+          problem_id?: string;
+          solved?: boolean | null;
+          student_id?: string;
+          understanding?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assignment_results_assignment_id_problem_id_fkey";
+            columns: ["assignment_id", "problem_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_problems";
+            referencedColumns: ["assignment_id", "problem_id"];
+          },
+          {
+            foreignKeyName: "assignment_results_assignment_id_student_id_fkey";
+            columns: ["assignment_id", "student_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_students";
+            referencedColumns: ["assignment_id", "student_id"];
+          },
+        ];
+      };
       assignment_students: {
         Row: {
           assignment_id: string;
           student_id: string;
+          progress: string;
+          next_plan: string;
         };
         ComputedFields: never;
         Insert: {
           assignment_id: string;
           student_id: string;
+          progress?: string;
+          next_plan?: string;
         };
         Update: {
           assignment_id?: string;
           student_id?: string;
+          progress?: string;
+          next_plan?: string;
         };
         Relationships: [
           {
@@ -120,59 +169,116 @@ export type Database = {
       };
       assignments: {
         Row: {
+          owner_id: string;
+          archived_at: string | null;
+          closed_at: string | null;
           created_at: string;
           due_on: string | null;
           id: string;
+          issued_on: string;
           title: string;
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
+          archived_at?: string | null;
+          closed_at?: string | null;
           created_at?: string;
           due_on?: string | null;
           id?: string;
+          issued_on?: string;
           title: string;
         };
         Update: {
+          owner_id?: string;
+          archived_at?: string | null;
+          closed_at?: string | null;
           created_at?: string;
           due_on?: string | null;
           id?: string;
+          issued_on?: string;
           title?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "assignments_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
+        ];
       };
       problems: {
         Row: {
+          owner_id: string;
+          shared: boolean;
+          adapted: boolean;
+          source_school: string;
+          source_year: number | null;
           archived_at: string | null;
           body_md: string;
           created_at: string;
           difficulty: number | null;
           id: string;
+          intent: string;
+          more_genres: string[];
+          number: number;
+          purged_at: string | null;
+          tags: string[];
           title: string;
           unit_id: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
+          shared?: boolean;
+          adapted?: boolean;
+          source_school?: string;
+          source_year?: number | null;
           archived_at?: string | null;
           body_md?: string;
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          intent?: string;
+          more_genres?: string[];
+          number?: never;
+          purged_at?: string | null;
+          tags?: string[];
           title: string;
           unit_id: string;
           updated_at?: string;
         };
         Update: {
+          owner_id?: string;
+          shared?: boolean;
+          adapted?: boolean;
+          source_school?: string;
+          source_year?: number | null;
           archived_at?: string | null;
           body_md?: string;
           created_at?: string;
           difficulty?: number | null;
           id?: string;
+          intent?: string;
+          more_genres?: string[];
+          number?: never;
+          purged_at?: string | null;
+          tags?: string[];
           title?: string;
           unit_id?: string;
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "problems_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
           {
             foreignKeyName: "problems_unit_id_fkey";
             columns: ["unit_id"];
@@ -211,6 +317,12 @@ export type Database = {
       };
       students: {
         Row: {
+          owner_id: string;
+          archived_at: string | null;
+          tags: string[];
+          teaching_subjects: string[];
+          weekly_lessons: number | null;
+          course: string | null;
           created_at: string;
           discord_name: string | null;
           display_name: string;
@@ -220,6 +332,12 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          owner_id?: string;
+          archived_at?: string | null;
+          tags?: string[];
+          teaching_subjects?: string[];
+          weekly_lessons?: number | null;
+          course?: string | null;
           created_at?: string;
           discord_name?: string | null;
           display_name: string;
@@ -228,6 +346,12 @@ export type Database = {
           memo?: string;
         };
         Update: {
+          owner_id?: string;
+          archived_at?: string | null;
+          tags?: string[];
+          teaching_subjects?: string[];
+          weekly_lessons?: number | null;
+          course?: string | null;
           created_at?: string;
           discord_name?: string | null;
           display_name?: string;
@@ -235,7 +359,15 @@ export type Database = {
           is_active?: boolean;
           memo?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "students_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
+          },
+        ];
       };
       subjects: {
         Row: {
@@ -258,13 +390,37 @@ export type Database = {
       };
       teachers: {
         Row: {
+          is_admin: boolean;
+          disabled_at: string | null;
+          contact_note: string | null;
+          full_name: string;
+          message_note: string;
+          problem_notes: string | null;
+          question_note: string | null;
+          solution_notes: string | null;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
+          is_admin?: boolean;
+          disabled_at?: string | null;
+          contact_note?: string | null;
+          full_name?: string;
+          message_note?: string;
+          problem_notes?: string | null;
+          question_note?: string | null;
+          solution_notes?: string | null;
           user_id: string;
         };
         Update: {
+          is_admin?: boolean;
+          disabled_at?: string | null;
+          contact_note?: string | null;
+          full_name?: string;
+          message_note?: string;
+          problem_notes?: string | null;
+          question_note?: string | null;
+          solution_notes?: string | null;
           user_id?: string;
         };
         Relationships: [];
@@ -296,6 +452,45 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "subjects";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      visuals: {
+        Row: {
+          owner_id: string;
+          created_at: string;
+          html: string;
+          id: string;
+          published: boolean;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          owner_id?: string;
+          created_at?: string;
+          html: string;
+          id?: string;
+          published?: boolean;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          owner_id?: string;
+          created_at?: string;
+          html?: string;
+          id?: string;
+          published?: boolean;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "visuals_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "teachers";
+            referencedColumns: ["user_id"];
           },
         ];
       };
@@ -339,7 +534,57 @@ export type Database = {
         };
         Returns: undefined;
       };
+      create_dated_assignment: {
+        Args: {
+          p_due_on?: string;
+          p_id: string;
+          p_issued_on: string;
+          p_pdfs: Json;
+          p_problem_ids: string[];
+          p_student_ids: string[];
+          p_title: string;
+        };
+        Returns: undefined;
+      };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
+      delete_assignments: { Args: { p_ids: string[] }; Returns: string[] };
+      delete_student: { Args: { p_id: string }; Returns: string[] };
+      save_lesson_note: {
+        Args: {
+          p_assignment_id: string;
+          p_next_plan: string;
+          p_progress: string;
+          p_student_id: string;
+        };
+        Returns: undefined;
+      };
+      set_assignment_closed: { Args: { p_closed: boolean; p_id: string }; Returns: undefined };
+      set_assignment_trashed: { Args: { p_id: string; p_trashed: boolean }; Returns: undefined };
+      update_assignment: {
+        Args: {
+          p_due_on?: string;
+          p_id: string;
+          p_pdfs: Json;
+          p_problem_ids: string[];
+          p_title: string;
+        };
+        Returns: string[];
+      };
+      update_dated_assignment: {
+        Args: {
+          p_due_on?: string;
+          p_id: string;
+          p_issued_on: string;
+          p_pdfs: Json;
+          p_problem_ids: string[];
+          p_title: string;
+        };
+        Returns: string[];
+      };
+      published_visual: { Args: { p_id: string }; Returns: string | null };
+      purge_own_problems: { Args: { p_ids: string[] }; Returns: undefined };
+      purge_problems: { Args: { p_ids: string[] }; Returns: undefined };
       save_problem: {
         Args: {
           p_body: string;
@@ -347,6 +592,61 @@ export type Database = {
           p_id?: string;
           p_solution: string;
           p_subject: string;
+          p_tags?: string[];
+          p_title: string;
+          p_unit: string;
+        };
+        Returns: string;
+      };
+      set_teacher_disabled: {
+        Args: { p_user_id: string; p_disabled: boolean };
+        Returns: undefined;
+      };
+      save_sourced_problem: {
+        Args: {
+          p_adapted: boolean;
+          p_source_school: string;
+          p_source_year?: number;
+          p_body: string;
+          p_difficulty?: number;
+          p_id?: string;
+          p_solution: string;
+          p_subject: string;
+          p_tags?: string[];
+          p_title: string;
+          p_unit: string;
+        };
+        Returns: string;
+      };
+      save_problem_with_genres: {
+        Args: {
+          p_intent: string;
+          p_adapted: boolean;
+          p_source_school: string;
+          p_source_year?: number;
+          p_body: string;
+          p_difficulty?: number;
+          p_id?: string;
+          p_solution: string;
+          p_subject: string;
+          p_tags?: string[];
+          p_title: string;
+          p_genres: string[];
+        };
+        Returns: string;
+      };
+      save_problem_with_intent: {
+        Args: {
+          p_intent: string;
+          p_adapted: boolean;
+          p_source_school: string;
+          p_source_year?: number;
+          p_body: string;
+          p_difficulty?: number;
+          p_id?: string;
+          p_solution: string;
+          p_subject: string;
+          p_tags?: string[];
           p_title: string;
           p_unit: string;
         };

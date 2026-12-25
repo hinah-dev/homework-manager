@@ -1,7 +1,17 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Browser } from "puppeteer-core";
-import { ASSET_ORIGIN, buildPdfHtml, type PdfInput, type PdfKind } from "./document";
+import {
+  ASSET_ORIGIN,
+  buildPdfHtml,
+  CONTENT_HEIGHT_PX,
+  CONTENT_WIDTH_PX,
+  ContentError,
+  type PdfInput,
+  type PdfKind,
+} from "./document";
+import { fitMath } from "./fit-math";
+import { keepTogether } from "./keep-together";
 
 type LoadImage = (name: string) => Promise<{ body: Uint8Array; contentType: string } | null>;
 
@@ -30,7 +40,7 @@ async function launch(): Promise<Browser> {
 
 async function readAsset(pathname: string) {
   const font = pathname.match(
-    /^\/fonts\/(noto-(?:serif|sans)-jp)\/((?:files\/)?[\w-]+\.(?:css|woff2|woff))$/,
+    /^\/fonts\/(noto-(?:serif|sans)-jp|source-code-pro)\/((?:files\/)?[\w-]+\.(?:css|woff2|woff))$/,
   );
   const katex = pathname.match(/^\/katex\/((?:fonts\/)?[\w.-]+\.(?:css|woff2|woff|ttf))$/);
   const file = font
@@ -55,6 +65,9 @@ export async function generatePdfs(
       const page = await browser.newPage();
       const missing: string[] = [];
       await page.setJavaScriptEnabled(false);
+      // 数式の幅を測れるよう、印刷するときと同じ幅と見た目にしておく
+      await page.setViewport({ width: CONTENT_WIDTH_PX, height: 900 });
+      await page.emulateMediaType("print");
       await page.setRequestInterception(true);
       // 用意した素材だけを返し、外部への通信はすべて止める
       page.on("request", async (request) => {
@@ -79,6 +92,13 @@ export async function generatePdfs(
         }
       });
       await page.goto(`${ASSET_ORIGIN}/`, { waitUntil: "networkidle0" });
+      const overflowing = await page.evaluate(fitMath);
+      if (overflowing.length > 0) {
+        throw new ContentError(
+          `${overflowing.join("、")}に、用紙の幅に収まらない部分があります。式や表を分けてください。`,
+        );
+      }
+      await page.evaluate(keepTogether, CONTENT_HEIGHT_PX);
       const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
       if (missing.length > 0) {
         throw new Error(`PDFの素材を読み込めませんでした: ${missing.join(", ")}`);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState, type RefObject } from "react";
+import { findFigurePlaceholder } from "@/components/content/figure-placeholder";
 import { createClient } from "@/lib/supabase/client";
 
 const EXTENSION: Record<string, string> = {
@@ -17,18 +18,20 @@ const SNIPPETS = [
   ["別行の数式", "\n\n$$", "$$\n\n"],
   ["小問", "\n1. ", ""],
   ["解答欄", "$\\ans{", "}$"],
+  ["コード", "\n\n```python\n", "\n```\n\n"],
 ] as const;
 
 export function MarkdownField({
+  ref: textarea,
   label,
   value,
   onChange,
 }: {
+  ref: RefObject<HTMLTextAreaElement | null>;
   label: string;
   value: string;
   onChange: (value: string) => void;
 }) {
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState<{ error: boolean; text: string } | null>(null);
 
   function insert(before: string, after = "") {
@@ -56,13 +59,23 @@ export function MarkdownField({
       .storage.from("images")
       .upload(name, file, { contentType: file.type });
     if (error) return setStatus({ error: true, text: "画像を送れませんでした。" });
-    insert(`\n\n![図](img:${name})\n\n`);
+    const image = `![図](img:${name})`;
+    const el = textarea.current;
+    const target = el && findFigurePlaceholder(el.value);
+    if (el && target) {
+      const start = el.value.indexOf(target);
+      el.setRangeText(`\n\n${image}\n\n`, start, start + target.length, "end");
+      onChange(el.value.replace(/\n{3,}/g, "\n\n"));
+    } else {
+      insert(`\n\n${image}\n\n`);
+    }
     setStatus(null);
   }
 
+  const placeholder = findFigurePlaceholder(value);
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-1 flex flex-wrap items-center gap-1">
+      <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         {SNIPPETS.map(([name, before, after]) => (
           <button
             key={name}
@@ -87,15 +100,21 @@ export function MarkdownField({
           />
         </label>
         {status && (
-          <span role="status" className={status.error ? "text-xs text-red-700" : "text-xs"}>
+          <span role="status" className={status.error ? "text-sm text-red-700" : "text-sm"}>
             {status.text}
           </span>
         )}
       </div>
+      {placeholder && (
+        <p role="status" className="notice mb-2 text-sm">
+          「{placeholder}
+          」に図の画像が必要です。図だけを切り取った画像を下の欄に貼り付けるか、「画像」から選ぶと、この場所に入ります。
+        </p>
+      )}
       <textarea
         ref={textarea}
         aria-label={label}
-        className="field min-h-96 flex-1 resize-y font-mono leading-relaxed"
+        className="field min-h-56 flex-1 resize-y font-mono leading-relaxed"
         spellCheck={false}
         value={value}
         onChange={(e) => onChange(e.target.value)}

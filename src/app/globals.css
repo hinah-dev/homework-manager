@@ -3,55 +3,152 @@
 @theme inline {
   --font-sans: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
   --font-serif: "Noto Serif JP", "Hiragino Mincho ProN", serif;
+  --color-accent: #03787c;
+  --color-accent-dark: #025d60;
+  --color-accent-soft: #e5f2f2;
+  --color-line: #d6d6d6;
+  --color-page: #f1f3f3;
 }
 
 :root {
   color-scheme: light;
+  accent-color: #03787c;
 }
 
 body {
-  background: #fff;
-  color: #111;
-  font-size: 14px;
+  background: var(--color-page);
+  color: #242424;
+  font-size: 15px;
 }
 
 @layer components {
   .title {
-    @apply text-xl font-bold;
+    @apply text-2xl font-bold;
+  }
+  .card {
+    @apply rounded-lg border border-line bg-white p-5 shadow-sm sm:p-6;
+  }
+  .card-title {
+    @apply text-lg font-bold;
+  }
+  .step {
+    @apply inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-white;
   }
   .label {
-    @apply mb-1 block text-xs font-bold;
+    @apply mb-1.5 block text-sm font-bold;
+  }
+  .hint {
+    @apply text-sm text-neutral-600;
   }
   .field {
-    @apply w-full border border-neutral-500 bg-white px-2 py-1.5;
+    @apply w-full rounded border border-neutral-400 bg-white px-3 py-2 placeholder:text-neutral-500 hover:border-neutral-600 focus:border-accent;
   }
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center border border-black bg-white px-3 py-1.5 whitespace-nowrap hover:bg-neutral-100 disabled:cursor-default disabled:opacity-40;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded border border-neutral-400 bg-white px-4 py-2 font-bold whitespace-nowrap hover:bg-neutral-100 disabled:cursor-default disabled:opacity-40;
   }
   .btn-main {
-    @apply bg-black text-white hover:bg-neutral-700;
+    @apply border-accent bg-accent text-white hover:bg-accent-dark disabled:hover:bg-accent;
+  }
+  .btn-danger {
+    @apply border-red-300 text-red-700 hover:border-red-700 hover:bg-red-50;
   }
   .btn-small {
-    @apply px-2 py-0.5 text-xs;
+    @apply px-2.5 py-1 text-sm font-normal;
   }
   .link {
-    @apply underline underline-offset-4 hover:no-underline;
+    @apply text-accent underline underline-offset-4 hover:no-underline;
+  }
+  .badge {
+    @apply inline-block rounded-full bg-neutral-100 px-2.5 py-0.5 text-sm whitespace-nowrap;
+  }
+  /* 問題の科目とジャンル */
+  .fact {
+    @apply inline-block rounded-full px-3 py-0.5 text-base font-bold;
+  }
+  .badge-tag {
+    @apply bg-accent-soft text-accent-dark;
+  }
+  .badge-warn {
+    @apply bg-amber-100 text-amber-900;
+  }
+  .badge-outline {
+    @apply border border-neutral-400 bg-white;
+  }
+  .badge-draft {
+    @apply bg-amber-200 font-bold text-amber-950;
+  }
+  .badge-transfer {
+    @apply bg-violet-100 font-bold text-violet-800;
+  }
+  .badge-exam {
+    @apply bg-green-100 font-bold text-green-800;
+  }
+  .card-draft {
+    @apply border-amber-400 bg-amber-50;
+  }
+  /* 行のどこを押しても開き、上に載せたボタンだけは別に押せる */
+  .row-card {
+    @apply relative flex flex-wrap items-center gap-x-4 gap-y-2 py-4 hover:border-accent;
+  }
+  .row-link {
+    @apply min-w-0 flex-1 basis-60 space-y-2 after:absolute after:inset-0;
+  }
+  .row-actions {
+    @apply flex flex-wrap items-center gap-x-4 gap-y-2;
+  }
+  .row-actions button {
+    @apply relative z-10;
+  }
+  .chip {
+    @apply cursor-pointer rounded-full border border-neutral-400 bg-white px-3 py-1 text-sm hover:bg-neutral-100 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white aria-[current=page]:border-accent aria-[current=page]:bg-accent aria-[current=page]:text-white;
+  }
+  /* 科目とジャンル */
+  .chip-large {
+    @apply px-4 py-2 text-base font-bold;
+  }
+  .chip-partial {
+    @apply aria-pressed:border-amber-700 aria-pressed:bg-amber-700;
+  }
+  .chip-none {
+    @apply aria-pressed:border-red-700 aria-pressed:bg-red-700;
+  }
+  .choice {
+    @apply cursor-pointer rounded-lg border border-line bg-white hover:border-neutral-500 has-checked:border-accent has-checked:bg-accent-soft;
+  }
+  .nav-tab {
+    @apply flex items-center whitespace-nowrap sm:gap-1 border-b-3 border-transparent py-3 font-bold text-white hover:bg-accent-dark aria-[current=page]:border-white aria-[current=page]:bg-accent-dark;
+  }
+  .icon {
+    @apply inline-block size-5 shrink-0;
+  }
+  .spinner {
+    @apply mr-1 inline-block size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent align-[-2px];
   }
   .list {
-    @apply w-full border-t border-black text-left;
+    @apply w-full text-left;
   }
   .list th {
-    @apply border-b border-black px-2 py-1.5 text-xs font-bold whitespace-nowrap;
+    @apply border-b border-neutral-400 px-3 py-2 text-sm font-bold whitespace-nowrap;
   }
   .list td {
-    @apply border-b border-neutral-300 px-2 py-2;
+    @apply border-b border-line px-3 py-3;
+  }
+  .list tbody tr:last-child td {
+    @apply border-b-0;
   }
   .error {
-    @apply border border-red-700 px-3 py-2 text-red-700;
+    @apply rounded border border-red-700 bg-red-50 px-3 py-2 text-red-700;
+  }
+  .notice {
+    @apply text-amber-950 flex flex-wrap items-center gap-3 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3;
   }
 }
 
 :focus-visible {
-  outline: 2px solid #111;
-  outline-offset: 1px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.nav-tab:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
 }

@@ -1,16 +1,25 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
+import { newProblemUrl } from "@/features/problems/new-draft";
 import { ProblemEditor } from "@/features/problems/problem-editor";
-import { listUnits } from "@/features/problems/queries";
+import { listCandidates, listGenres } from "@/features/problems/queries";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "問題を作る" };
+export const metadata: Metadata = { title: "新しい問題" };
 
-export default async function NewProblemPage() {
-  const units = await listUnits(await createClient());
+type Props = { searchParams: Promise<{ draft?: string | string[] }> };
+
+export default async function NewProblemPage({ searchParams }: Props) {
+  const { draft } = await searchParams;
+  if (typeof draft !== "string" || !draft) redirect(newProblemUrl());
+  const supabase = await createClient();
+  const [genres, candidates] = await Promise.all([listGenres(supabase), listCandidates(supabase)]);
   return (
     <div className="space-y-5">
-      <h1 className="title">問題を作る</h1>
-      <ProblemEditor units={units} />
+      <BackLink href="/problems">問題の一覧</BackLink>
+      <h1 className="title">新しい問題</h1>
+      <ProblemEditor key={draft} draftName={draft} genres={genres} tags={candidates.problemTags} />
     </div>
   );
 }

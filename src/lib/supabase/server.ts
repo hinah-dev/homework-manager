@@ -20,6 +20,12 @@ export async function createClient() {
   });
 }
 
+/** ログインしている先生の番号。画面の出し分けにだけ使い、読み書きの権限はデータベースが確かめる */
+export async function currentUserId(supabase: Supabase): Promise<string> {
+  const { data } = await supabase.auth.getClaims();
+  return data?.claims.sub ?? "";
+}
+
 export type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 const PAGE = 1000;
