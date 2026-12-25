@@ -2,7 +2,7 @@
 export const RELEASES: { version: string; date: string; title: string; items: string[] }[] = [
   {
     version: "2.5",
-    date: "2026-12-26",
+    date: "2026-12-25",
     title: "生徒別の宿題管理と、学習状況の記録",
     items: [
       "宿題管理で生徒を選ぶと、その生徒の今までの宿題がまとめて出ます。選んだ生徒は、別の画面から戻っても残ります。",
