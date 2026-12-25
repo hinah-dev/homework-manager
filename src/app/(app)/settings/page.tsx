@@ -35,7 +35,7 @@ export default async function SettingsPage() {
         <CoverForm cover={profile.cover} fullName={profile.fullName} />
       </section>
       <section id="message" className="card space-y-4">
-        <h2 className="card-title">生徒へ送るメッセージ</h2>
+        <h2 className="card-title">宿題の形式を説明するメッセージ</h2>
         <MessageForm note={profile.messageNote} />
       </section>
       <section className="card space-y-4">

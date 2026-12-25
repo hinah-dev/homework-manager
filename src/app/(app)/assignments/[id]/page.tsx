@@ -8,7 +8,6 @@ import { LessonNotes } from "@/features/assignments/lesson-notes";
 import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
-import { StudentMessagePanel } from "@/features/assignments/student-message-panel";
 import { formatDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -44,11 +43,6 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           <div key={s.id} className="space-y-1">
             {assignment.students.length > 1 && <p>{s.name}</p>}
             <PdfDownloads assignmentId={id} studentName={s.name} issuedOn={assignment.issuedOn} />
-            {!assignment.trashed && (
-              <div className="pt-2">
-                <StudentMessagePanel assignment={assignment} studentName={s.name} />
-              </div>
-            )}
           </div>
         ))}
         <p className="hint">

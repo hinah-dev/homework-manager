@@ -10,7 +10,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { LessonNote } from "./lesson-note";
 import { getAssignment } from "./queries";
 import { removePdfs } from "./remove-pdfs";
-import type { MessageParts } from "./student-message";
 import type { Understanding } from "./understanding";
 
 export type AssignmentInput = {
@@ -189,30 +188,6 @@ export async function saveLessonNote({
   }
   revalidatePath("/", "layout");
   return null;
-}
-
-/** 生徒へ送る文に入れる、問題の中身と先生の文を読む */
-export async function loadMessageParts(assignmentId: string): Promise<MessageParts | null> {
-  const supabase = await createClient();
-  const [{ data, error }, profile] = await Promise.all([
-    supabase
-      .from("assignment_problems")
-      .select("position, problems (body_md, solutions (body_md))")
-      .eq("assignment_id", assignmentId)
-      .order("position"),
-    getProfile(supabase),
-  ]);
-  if (error || data.length === 0) {
-    console.error("loadMessageParts", error);
-    return null;
-  }
-  return {
-    problems: data.map(({ problems: p }) => ({
-      body: p.body_md,
-      solution: p.solutions?.body_md ?? "",
-    })),
-    note: profile.messageNote,
-  };
 }
 
 /** 授業で解説し終えた宿題にする、または解説前に戻す */

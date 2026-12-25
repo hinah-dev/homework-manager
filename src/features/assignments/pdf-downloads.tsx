@@ -12,7 +12,9 @@ type Target = { assignmentId: string; studentName: string; issuedOn: string };
 export async function downloadPdfs(target: Target, kinds: readonly PdfKind[]) {
   const files = await Promise.all(
     kinds.map(async (kind) => {
-      const response = await fetch(`/api/pdfs/${target.assignmentId}/${kind}`);
+      const response = await fetch(`/api/pdfs/${target.assignmentId}/${kind}`, {
+        signal: AbortSignal.timeout(60_000),
+      });
       // ログインが切れていると、PDFではなくログイン画面が返る
       if (!response.ok || !response.headers.get("Content-Type")?.includes("application/pdf")) {
         throw new Error(`PDFを受け取れませんでした: ${kind}`);

@@ -240,8 +240,25 @@ test("数式に誤りがあれば、宿題を記録せずに知らせる", async
   const choice = page.getByRole("checkbox", { name: `誤り ${tag}` });
   await page.getByRole("listitem").filter({ has: choice }).click();
   await expect(choice).toBeChecked();
+  // 作っている間は、Esc でも閉じず、ほかの所を押せない。失敗したら元に戻る
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/assignments/new**", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
   await page.getByRole("button", { name: "PDFを作る" }).click();
+  const busy = page.getByRole("dialog", { name: "PDFを作っています" });
+  await expect(busy).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(busy).toBeVisible();
+  const menu = page.getByRole("banner").locator("a", { hasText: "問題管理" });
+  await expect(menu.click({ trial: true, timeout: 500 })).rejects.toThrow();
+  release();
   await expect(page.locator("main").getByRole("alert")).toContainText(`「誤り ${tag}」の問題文`);
+  await expect(busy).toHaveCount(0);
+  await menu.click({ trial: true });
   await page.goto("/assignments");
   await expect(page.getByRole("heading", { name: "宿題管理" })).toBeVisible();
   await expect(page.getByText("宿題はありません。")).toBeVisible();
@@ -596,8 +613,7 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
-  const visual = crypto.randomUUID();
-  await addProblem(page, `前 ${tag}`, "$x$ を求めよ。", `[動かせる図：円](visual:${visual})`);
+  await addProblem(page, `前 ${tag}`, "$x$ を求めよ。", "$x = 1$");
   await addProblem(page, `後 ${tag}`, "$y$ を求めよ。", "$2$");
   await page.goto("/students");
   await openStudentForm(page);
@@ -672,24 +688,16 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   await page.getByRole("button", { name: "全員" }).click();
   await expect(overview).toHaveCount(0);
 
-  // 設定した文を添えて、生徒へ送る文をコピーする
+  // 設定した文を添えて、宿題の形式を説明する文をコピーする
   await page.goto("/settings");
-  await page.getByLabel("毎回添える文").fill(`添える文 ${tag}`);
+  await page.getByLabel("終わりに添える文").fill(`添える文 ${tag}`);
   await page.getByRole("button", { name: "メッセージを保存" }).click();
   await expect(page.getByText("保存しました。")).toBeVisible();
   await page.goto("/assignments");
-  await page.getByRole("button", { name: `生徒 ${tag}さんへ送るメッセージを作る` }).click();
-  await expect(page.getByLabel("送る文")).toHaveValue(
-    new RegExp(`■ 宿題のPDF[^]*添える文 ${tag}$`),
-  );
-  await page.getByRole("button", { name: "解答だけを渡す" }).click();
   await page.getByRole("button", { name: "コピー", exact: true }).click();
   await expect(page.getByText("コピーしました。")).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain("■ 解答のPDF");
-  // 並べ替えて第2問になっている
-  expect(copied).toMatch(new RegExp(`第2問 円\\nhttp.*/v/${visual}`));
-  expect(copied).not.toContain("■ 宿題のPDF");
+  expect(copied).toMatch(new RegExp(`■ 宿題のPDF[^]*■ 動かせる図[^]*添える文 ${tag}$`));
 
   await page.getByRole("link", { name: "更新情報" }).click();
   await expect(page.getByText("ver 1.0", { exact: true })).toBeVisible();

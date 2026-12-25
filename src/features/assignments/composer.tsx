@@ -13,12 +13,18 @@ import { ProblemCardBody } from "@/features/problems/problem-card-body";
 import { subjectColor } from "@/features/problems/subject-color";
 import type { ProblemRow } from "@/features/problems/queries";
 import { CourseBadge, courseBorder } from "@/features/students/course";
-import { Loading, Spinner } from "@/components/loading";
+import { BusyDialog } from "@/components/busy-dialog";
+import { Loading } from "@/components/loading";
 import { useDraft, useHydrated } from "@/lib/draft";
 import { formatDate, today } from "@/lib/format";
 import { useSessionState } from "@/lib/session-state";
 import { saveAssignment } from "./actions";
 import { downloadPdfs } from "./pdf-downloads";
+
+/** サーバーは2分で打ち切る。返事が来ないまま、画面を止め続けない */
+const SAVE_LIMIT_MS = 150_000;
+const giveUp = () =>
+  new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), SAVE_LIMIT_MS));
 
 const INITIAL_VIEW = {
   filter: EMPTY_FILTER,
@@ -95,13 +101,15 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
 
   function submit() {
     setError(null);
+    const label = (i: number) => (studentIds.length > 1 ? `${i + 1}/${studentIds.length}人目` : "");
+    setProgress(label(0));
     startTransition(async () => {
       let lastId = "";
       // 氏名を入れるので、生徒ごとに作る
       for (const [i, studentId] of studentIds.entries()) {
         const studentName = students.find((s) => s.id === studentId)!.name;
-        setProgress(studentIds.length > 1 ? `（${i + 1}/${studentIds.length}人）` : "");
-        const result = await saveAssignment(
+        setProgress(label(i));
+        const saving = saveAssignment(
           {
             issuedOn,
             dueOn: dueOn || null,
@@ -111,7 +119,8 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
             withQuestions,
           },
           editing,
-        ).catch(() => ({
+        );
+        const result = await Promise.race([saving, giveUp()]).catch(() => ({
           error:
             "通信が途切れました。宿題管理に宿題ができていないか確認してから、もう一度試してください。",
         }));
@@ -132,12 +141,21 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
         ]).catch(() => {});
       }
       draft.discard();
-      router.push(studentIds.length === 1 ? `/assignments/${lastId}` : "/assignments");
+      // 次の画面が出るまで、続けて押せないままにする
+      startTransition(() =>
+        router.push(studentIds.length === 1 ? `/assignments/${lastId}` : "/assignments"),
+      );
     });
   }
 
   return (
     <div className="space-y-5">
+      {pending && (
+        <BusyDialog title="PDFを作っています…">
+          {progress && <p className="mt-3">{progress}</p>}
+          <p className="hint mt-3">終わるまで、このままお待ちください。</p>
+        </BusyDialog>
+      )}
       {!named && (
         <p className="notice text-sm">
           <span>
@@ -392,12 +410,7 @@ function Form({ draftKey, students, problems, named, issued, editing, initial }:
               className="btn btn-main"
               disabled={pending || !issuedOn || studentIds.length === 0 || problemIds.length === 0}
             >
-              {pending && <Spinner />}
-              {pending
-                ? `PDFを作っています…${progress}`
-                : editing
-                  ? "保存してPDFを作り直す"
-                  : "PDFを作る"}
+              {editing ? "保存してPDFを作り直す" : "PDFを作る"}
             </button>
           </div>
         </div>

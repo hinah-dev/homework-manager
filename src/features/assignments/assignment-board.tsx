@@ -8,6 +8,7 @@ import { purgeAssignments } from "./actions";
 import { AssignmentCards } from "./assignment-cards";
 import { NoteText } from "./lesson-notes";
 import type { AssignmentRow } from "./queries";
+import { StudentMessagePanel } from "./student-message-panel";
 import { countUnderstanding } from "./understanding";
 
 const VIEWS = {
@@ -27,8 +28,10 @@ const inView = (a: AssignmentRow, view: View) =>
 export function AssignmentBoard({
   assignments,
   students,
+  messageNote,
 }: {
   assignments: AssignmentRow[];
+  messageNote: string;
   students: { id: string; name: string; active: boolean }[];
 }) {
   const [state, setState] = useSessionState("assignments", INITIAL);
@@ -53,6 +56,7 @@ export function AssignmentBoard({
           {student?.active ? `${student.name}さんの宿題を作る` : "宿題を作る"}
         </Link>
       </div>
+      <StudentMessagePanel note={messageNote} />
       <div className="card space-y-4">
         <div role="group" aria-label="生徒" className="flex flex-wrap items-center gap-2">
           <span className="w-12 text-sm font-bold">生徒</span>

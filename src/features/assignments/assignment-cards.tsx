@@ -5,7 +5,6 @@ import { AssignmentStatus, statusCard } from "./assignment-status";
 import { LessonNotes } from "./lesson-notes";
 import { PdfDownloads } from "./pdf-downloads";
 import type { AssignmentRow } from "./queries";
-import { StudentMessagePanel } from "./student-message-panel";
 import { countUnderstanding } from "./understanding";
 
 /** 宿題を、新しい順に並べる。studentId を渡すと、その生徒の分だけを見せる */
@@ -57,10 +56,6 @@ export function AssignmentCards({
                 <LessonNotes assignmentId={a.id} student={s} />
               </div>
             ))}
-            {!a.trashed &&
-              students.map((s) => (
-                <StudentMessagePanel key={s.id} assignment={a} studentName={s.name} />
-              ))}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               {students.length === 1 ? (
                 <PdfDownloads

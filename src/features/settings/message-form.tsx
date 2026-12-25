@@ -11,7 +11,7 @@ export function MessageForm({ note }: { note: string }) {
   return (
     <form action={action} className="space-y-4">
       <label className="block">
-        <span className="label">毎回添える文（メッセージの終わりに入ります）</span>
+        <span className="label">終わりに添える文</span>
         <textarea
           className="field"
           name="note"
@@ -24,7 +24,7 @@ export function MessageForm({ note }: { note: string }) {
           onChange={(e) => setValue(e.target.value)}
         />
         <span className="hint mt-1.5 block">
-          宿題管理の「生徒へ送るメッセージ」に入ります。PDFの説明と、動かせる図の使い方は、宿題に合わせて自動で入ります。
+          宿題管理にある、宿題の形式を説明するメッセージの終わりに入ります。PDFの説明と、動かせる図の使い方は、初めから入っています。
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-3">

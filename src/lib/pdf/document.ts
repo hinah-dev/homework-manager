@@ -72,8 +72,9 @@ body { margin: 0; color: #000; font: 10.5pt/1.95 "Noto Serif JP"; text-align: ju
 .cover .box { margin: 12mm 0 0; padding: 2.5mm 4mm; border: .5mm solid #000; font: 700 10.5pt/1.7 "Noto Sans JP"; }
 .cover .notes { margin: 0; padding-left: 1.6em; list-style: decimal; }
 .cover .notes li { padding-left: .4em; }
-.cover .contents { margin: 0; padding-left: 1.6em; columns: 4; list-style: disc; }
-.cover .contents a { color: inherit; text-underline-offset: .2em; }
+/* 左から右へ、同じ大きさの枠を5つずつ並べる */
+.cover .contents { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; margin: 0; padding: 0; list-style: none; }
+.cover .contents a { display: block; border: .25mm solid #000; border-radius: 1mm; color: inherit; line-height: 2; text-align: center; text-decoration: none; }
 .title { margin: 0; text-align: center; font: 700 13pt/1.5 "Noto Sans JP"; letter-spacing: .08em; }
 .meta { display: flex; justify-content: space-between; margin: 1.5mm 0 0; padding-bottom: 1mm; border-bottom: .25mm solid #000; font-size: 9pt; line-height: 1.6; }
 .meta :last-child { margin-left: auto; }
