@@ -307,6 +307,10 @@ test("一覧のまま問題文を見られ、問題を開いて戻っても絞�
   const long = Array.from({ length: 60 }, (_, i) => `${i}行目`).join("\n\n");
   await addProblem(page, `甲 ${tag}`, `甲の本文 ${tag}\n\n${long}\n\n甲の終わり ${tag}`, "略");
   await page.getByRole("button", { name: "編入", exact: true }).click();
+  await page.getByLabel("出題意図（").fill("$x^2$ の微分を見る");
+  await expect(
+    page.getByRole("group", { name: "出題意図のプレビュー" }).locator(".katex"),
+  ).toBeVisible();
   await saveProblem(page, `甲 ${tag}`);
   await addProblem(page, `乙 ${tag}`, `乙の本文 ${tag}`, "略");
   await page.getByRole("link", { name: "問題管理", exact: true }).click();
@@ -316,6 +320,8 @@ test("一覧のまま問題文を見られ、問題を開いて戻っても絞�
   await page.getByRole("button", { name: "編入", exact: true }).click();
   await expect(row("乙")).toHaveCount(0);
   await expect(row("甲")).toContainText(`甲の本文 ${tag}`);
+  await expect(row("甲").locator(".note .katex")).toBeVisible();
+  await page.getByRole("button", { name: "1枚ずつ" }).click();
   // 長い問題文は途中で切れていて、押すと下まで出る
   const last = row("甲").getByText(`甲の終わり ${tag}`);
   await expect(last).not.toBeInViewport();

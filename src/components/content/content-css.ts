@@ -20,6 +20,9 @@ export const CONTENT_CSS = `
 .content li { margin-bottom: 2mm; padding-left: .2em; }
 .content img { display: block; max-width: 80%; max-height: 90mm; margin: 4mm auto; }
 .content svg.figure { display: block; width: 90mm; max-width: 100%; max-height: 80mm; margin: 4mm auto; break-inside: avoid; overflow: visible; font: 12px "Noto Serif JP", serif; }
+/* 出題意図のような、画面だけに出す短い文 */
+.content.note { color: #525252; font: 14px/1.7 "Noto Sans JP", sans-serif; text-align: left; }
+.content.note p { margin: 0; text-indent: 0; white-space: pre-line; }
 /* 解答に入れた問題文 */
 .content .question { margin: 4mm 0 3mm; padding: 2mm 3.5mm; border: .25mm solid #000; break-after: avoid; }
 .content .question > :first-child { margin-top: 0; }

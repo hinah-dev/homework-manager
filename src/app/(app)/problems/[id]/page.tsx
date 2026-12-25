@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Content } from "@/components/content/content";
-import { ProblemBadges } from "@/features/problems/problem-badges";
+import { ProblemBadges, ProblemIntent } from "@/features/problems/problem-badges";
 import { DraftNotice } from "@/features/problems/draft-notice";
 import { getProblem } from "@/features/problems/queries";
 import { ShareButton } from "@/features/problems/share-button";
@@ -89,6 +89,7 @@ export default async function ProblemPage({ params, searchParams }: Props) {
             )}
             <section className="card space-y-3" aria-label="分類">
               <ProblemBadges all problem={p} />
+              <ProblemIntent problem={p} />
               {!p.mine && (
                 <p>ほかの先生が作った問題です。宿題に使えますが、直せるのは作った先生だけです。</p>
               )}

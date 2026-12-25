@@ -1,6 +1,16 @@
 /** 更新の記録。新しいものを上に足す */
 export const RELEASES: { version: string; date: string; title: string; items: string[] }[] = [
   {
+    version: "2.7",
+    date: "2026-12-26",
+    title: "問題一覧の並べ方",
+    items: [
+      "問題一覧を、横に2枚ずつ並べる形と、1行に1枚で左にタグ、右に問題文を置く形から選べます。",
+      "一覧から番号と題名を外し、科目とジャンルを左上に出します。",
+      "出題意図に書いたLaTeXが、数式として表示されます。",
+    ],
+  },
+  {
     version: "2.6",
     date: "2026-12-26",
     title: "生徒へ送るメッセージ",

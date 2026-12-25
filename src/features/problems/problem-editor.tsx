@@ -8,6 +8,7 @@ import { useDraft, useHydrated, writeDraft } from "@/lib/draft";
 import { DIFFICULTIES } from "./difficulty";
 import { saveProblem, type ProblemInput } from "./actions";
 import { VisualPanel } from "@/features/visuals/visual-panel";
+import { Intent } from "./intent";
 import { moveOutput } from "./ai-output";
 import { AiPanel } from "./ai-panel";
 import { isPresetTag, unique } from "./filter";
@@ -213,6 +214,11 @@ function Editor({
               onChange={(e) => set({ intent: e.target.value })}
             />
           </label>
+          {/\$|\\[([]/.test(input.intent) && (
+            <div role="group" aria-label="出題意図のプレビュー" className="-mt-2">
+              <Intent text={input.intent} />
+            </div>
+          )}
         </section>
 
         <ContentCard
