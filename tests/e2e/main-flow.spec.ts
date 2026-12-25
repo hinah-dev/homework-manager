@@ -321,7 +321,6 @@ test("一覧のまま問題文を見られ、問題を開いて戻っても絞�
   await expect(row("乙")).toHaveCount(0);
   await expect(row("甲")).toContainText(`甲の本文 ${tag}`);
   await expect(row("甲").locator(".note .katex")).toBeVisible();
-  await page.getByRole("button", { name: "1枚ずつ" }).click();
   // 長い問題文は途中で切れていて、押すと下まで出る
   const last = row("甲").getByText(`甲の終わり ${tag}`);
   await expect(last).not.toBeInViewport();

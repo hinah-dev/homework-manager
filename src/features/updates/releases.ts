@@ -1,6 +1,15 @@
 /** 更新の記録。新しいものを上に足す */
 export const RELEASES: { version: string; date: string; title: string; items: string[] }[] = [
   {
+    version: "2.8",
+    date: "2026-12-26",
+    title: "問題一覧の配置",
+    items: [
+      "問題一覧を、1行に1枚で左にタグ、右に問題文を置く形にそろえました。",
+      "出題意図、作成日と更新日、ボタンを、カードの下の段に横に並べました。",
+    ],
+  },
+  {
     version: "2.7",
     date: "2026-12-26",
     title: "問題一覧の並べ方",
