@@ -11,6 +11,16 @@ const TABS = [
   { href: "/students", label: "生徒管理" },
 ];
 
+const TOOLS = [
+  { href: "/updates", label: "更新情報", title: "これまでの更新", icon: "history" },
+  {
+    href: "/settings",
+    label: "設定",
+    title: "設定（アカウント、PDFの表紙）",
+    icon: "settings",
+  },
+] as const;
+
 export function Nav() {
   const path = usePathname();
   return (
@@ -26,17 +36,20 @@ export function Nav() {
           <LinkSpinner />
         </Link>
       ))}
-      <Link
-        href="/settings"
-        className="nav-tab ml-auto pl-3"
-        aria-label="設定"
-        title="設定（アカウント、PDFの表紙）"
-        aria-current={path.startsWith("/settings") ? "page" : undefined}
-      >
-        <Icon name="settings" />
-        <span className="hidden sm:inline">設定</span>
-        <LinkSpinner />
-      </Link>
+      {TOOLS.map(({ href, label, title, icon }, i) => (
+        <Link
+          key={href}
+          href={href}
+          className={`nav-tab pl-2 sm:px-3 ${i === 0 ? "ml-auto" : ""}`}
+          aria-label={label}
+          title={title}
+          aria-current={path.startsWith(href) ? "page" : undefined}
+        >
+          <Icon name={icon} />
+          <span className="hidden sm:inline">{label}</span>
+          <LinkSpinner />
+        </Link>
+      ))}
     </nav>
   );
 }

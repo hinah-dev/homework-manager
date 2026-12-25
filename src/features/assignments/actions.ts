@@ -7,6 +7,7 @@ import { getProfile } from "@/features/settings/queries";
 import { ContentError, PDF_KINDS } from "@/lib/pdf/document";
 import { generatePdfs } from "@/lib/pdf/generate";
 import { createClient } from "@/lib/supabase/server";
+import type { LessonNote } from "./lesson-note";
 import { getAssignment } from "./queries";
 import { removePdfs } from "./remove-pdfs";
 import type { Understanding } from "./understanding";
@@ -162,6 +163,28 @@ export async function saveResult({
   if (error) {
     console.error("saveResult", error);
     return { error: "保存できませんでした。もう一度押してください。" };
+  }
+  revalidatePath("/", "layout");
+  return null;
+}
+
+/** 生徒の学習状況と、次回の方針を書き残す */
+export async function saveLessonNote({
+  assignmentId,
+  studentId,
+  progress,
+  nextPlan,
+}: { assignmentId: string; studentId: string } & LessonNote): Promise<{ error: string } | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_lesson_note", {
+    p_assignment_id: assignmentId,
+    p_student_id: studentId,
+    p_progress: progress.trim(),
+    p_next_plan: nextPlan.trim(),
+  });
+  if (error) {
+    console.error("saveLessonNote", error);
+    return { error: "保存できませんでした。書いた内容は画面に残っています。" };
   }
   revalidatePath("/", "layout");
   return null;

@@ -383,6 +383,12 @@ describe("宿題と生徒の編集と削除", () => {
         p_student_ids: [person],
       }),
       await outsider.rpc("set_assignment_closed", { p_id: id, p_closed: true }),
+      await outsider.rpc("save_lesson_note", {
+        p_assignment_id: id,
+        p_student_id: student,
+        p_progress: "a",
+        p_next_plan: "b",
+      }),
       await outsider.rpc("set_assignment_trashed", { p_id: id, p_trashed: true }),
       await outsider.rpc("delete_assignments", { p_ids: [id] }),
       await outsider.rpc("delete_student", { p_id: person }),
@@ -392,8 +398,16 @@ describe("宿題と生徒の編集と削除", () => {
     }
   });
 
-  test("問題を入れ替えて並べ直しても、続けて出す問題の理解度は残る", async () => {
+  test("問題を入れ替えて並べ直しても、続けて出す問題の理解度と、学習状況の記録は残る", async () => {
     const added = await saveProblem("P3");
+    await teacher
+      .rpc("save_lesson_note", {
+        p_assignment_id: id,
+        p_student_id: person,
+        p_progress: "状況",
+        p_next_plan: "方針",
+      })
+      .throwOnError();
     const { data: old } = await teacher
       .rpc("update_dated_assignment", {
         p_issued_on: "2026-01-05",
@@ -411,6 +425,11 @@ describe("宿題と生徒の編集と削除", () => {
       .order("position");
     expect(data?.map((p) => p.problem_id)).toEqual([added, problems[0]]);
     expect(await understanding()).toEqual([{ problem_id: problems[0] }]);
+    const notes = await teacher
+      .from("assignment_students")
+      .select("progress, next_plan")
+      .eq("assignment_id", id);
+    expect(notes.data).toEqual([{ progress: "状況", next_plan: "方針" }]);
     const issued = await teacher.from("issued_problems").select("*").eq("student_id", person);
     // 日本時間の 2026-01-05
     expect(issued.data?.map((i) => Date.parse(i.last_issued_at!))).toEqual(
@@ -528,6 +547,13 @@ describe("先生どうし", () => {
     ]) {
       expect(error?.code).toBe("42501");
     }
+    const note = await other.rpc("save_lesson_note", {
+      p_assignment_id: p_id,
+      p_student_id: student,
+      p_progress: "a",
+      p_next_plan: "b",
+    });
+    expect(note.error?.code).toBe("P0002");
     const kept = await teacher.from("assignment_problems").select("*").eq("assignment_id", p_id);
     expect(kept.data).toHaveLength(2);
   });

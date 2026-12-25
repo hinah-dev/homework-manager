@@ -59,7 +59,7 @@ export default async function StudentsPage({ searchParams }: Props) {
             danger
             icon="trash"
             label="ゴミ箱を空にする"
-            confirmMessage={`ゴミ箱の生徒${rows("trash").length}人を完全に削除します。出した宿題、PDF、理解度の記録も消えます。元には戻せません。\n\n削除しますか？`}
+            confirmMessage={`ゴミ箱の生徒${rows("trash").length}人を完全に削除します。出した宿題、PDF、理解度、学習状況の記録も消えます。元には戻せません。\n\n削除しますか？`}
             action={purgeStudents.bind(
               null,
               rows("trash").map((s) => s.id),

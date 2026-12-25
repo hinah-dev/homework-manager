@@ -160,12 +160,13 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(result(1, "方針がわかった")).toHaveAttribute("aria-pressed", "true");
   await expect(result(2, "方針がわかった")).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("main").getByRole("link", { name: student }).click();
-  await expect(page.getByRole("cell", { name: "方針がわかった 1問 未入力 1問" })).toBeVisible();
+  await expect(page.getByText(/方針がわかった 1問理解度は未入力 1問/)).toBeVisible();
   await result(2, "まったくわからなかった").click();
-  await expect(
-    page.getByRole("cell", { name: "方針がわかった 1問 まったくわからなかった 1問" }),
-  ).toBeVisible();
-  await page.getByRole("row").getByRole("link", { name: "宿題（1月5日出題）" }).click();
+  await expect(page.getByText(/方針がわかった 1問まったくわからなかった 1問/)).toBeVisible();
+  await page
+    .getByRole("listitem")
+    .getByRole("link", { name: "宿題（1月5日出題）", exact: true })
+    .click();
 
   await page.getByRole("button", { name: "宿題と回答（2ファイル）" }).click();
   await expect.poll(() => downloads.length).toBe(4);
@@ -195,7 +196,7 @@ test("問題を作り、選んだ順にPDFにして、履歴から同じPDFを�
   await expect(page.getByText("該当する問題はありません。")).toBeVisible();
 
   await page.getByRole("link", { name: "宿題管理" }).first().click();
-  await expect(page.getByRole("row").filter({ hasText: student })).toContainText("2027/01/05");
+  await expect(page.getByRole("listitem").filter({ hasText: student })).toContainText("2027/01/05");
 });
 
 test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ page }) => {
@@ -218,7 +219,7 @@ test("生徒を複数選ぶと、1人ずつ氏名を入れて作る", async ({ p
   page.on("download", (download) => names.push(download.suggestedFilename()));
   await page.getByRole("button", { name: "PDFを作る" }).click();
   await expect(page).toHaveURL(/\/assignments$/, { timeout: 30_000 });
-  await expect(page.getByRole("row").filter({ hasText: tag })).toHaveCount(2);
+  await expect(page.getByRole("listitem").filter({ hasText: tag })).toHaveCount(2);
   await expect.poll(() => names.length).toBe(4);
   expect(names.filter((n) => n.includes(`甲 ${tag}`))).toHaveLength(2);
 });
@@ -239,7 +240,7 @@ test("数式に誤りがあれば、宿題を記録せずに知らせる", async
   await expect(page.locator("main").getByRole("alert")).toContainText(`「誤り ${tag}」の問題文`);
   await page.goto("/assignments");
   await expect(page.getByRole("heading", { name: "宿題管理" })).toBeVisible();
-  await expect(page.getByText(`生徒 ${tag}`)).toHaveCount(0);
+  await expect(page.getByText("宿題はありません。")).toBeVisible();
 });
 
 test("AIの出力を取り込み、通信が遅くても押した直後に読み込み中と出す", async ({ page }) => {
@@ -303,7 +304,8 @@ test("AIの出力を取り込み、通信が遅くても押した直後に読み
 test("一覧のまま問題文を見られ、問題を開いて戻っても絞り込みが残る", async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8);
   await login(page, true);
-  await addProblem(page, `甲 ${tag}`, `甲の本文 ${tag}`, "略");
+  const long = Array.from({ length: 60 }, (_, i) => `${i}行目`).join("\n\n");
+  await addProblem(page, `甲 ${tag}`, `甲の本文 ${tag}\n\n${long}\n\n甲の終わり ${tag}`, "略");
   await page.getByRole("button", { name: "編入", exact: true }).click();
   await saveProblem(page, `甲 ${tag}`);
   await addProblem(page, `乙 ${tag}`, `乙の本文 ${tag}`, "略");
@@ -313,8 +315,13 @@ test("一覧のまま問題文を見られ、問題を開いて戻っても絞�
   await expect(row("乙")).toBeVisible();
   await page.getByRole("button", { name: "編入", exact: true }).click();
   await expect(row("乙")).toHaveCount(0);
-  await page.getByRole("button", { name: `「甲 ${tag}」の問題文を見る` }).click();
   await expect(row("甲")).toContainText(`甲の本文 ${tag}`);
+  // 長い問題文は途中で切れていて、押すと下まで出る
+  const last = row("甲").getByText(`甲の終わり ${tag}`);
+  await expect(last).not.toBeInViewport();
+  await page.getByRole("button", { name: `「甲 ${tag}」の問題文を下まで表示` }).click();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
   await expect(page).toHaveURL(/\/problems$/);
 
   await row("甲").getByRole("link").click();
@@ -613,21 +620,48 @@ test("宿題を直し、解説済みやゴミ箱へ移し、生徒ごと完全�
   expect((await page.request.get(`/api/pdfs/${url.split("/").pop()}/both`)).ok()).toBe(true);
 
   await page.goto("/assignments");
-  const row = page.getByRole("row").filter({ hasText: `生徒 ${tag}` });
+  const row = page.getByRole("listitem").filter({ hasText: `生徒 ${tag}` });
+  const status = page.getByRole("group", { name: "宿題の状態" });
+  const show = (name: RegExp) => status.getByRole("button", { name }).click();
+  await show(/^解説前（/);
   const press = async (target: typeof row, name: RegExp) => {
     await target.getByRole("button", { name }).click();
     await expect(target).toHaveCount(0);
   };
   const open = (name: RegExp) => page.getByRole("link", { name }).click();
   await press(row, /解説済みにする$/);
-  await open(/^解説済み（/);
+  await show(/^解説済み（/);
   await press(row, /解説前に戻す$/);
-  await open(/^解説前（/);
+  await show(/^解説前（/);
   await press(row, /を削除$/);
-  await open(/^ゴミ箱（/);
+  await show(/^ゴミ箱（/);
   await press(row, /元に戻す$/);
-  await open(/^解説前（/);
+  await show(/^すべて（/);
   await expect(row).toHaveCount(1);
+
+  // 学習状況と方針を書き、生徒を選ぶとまとめて出る。選んだ生徒は、戻っても残る
+  await page.getByRole("button", { name: "学習状況と方針を書く" }).click();
+  await page.getByLabel("現在の学習状況").fill(`状況 ${tag}`);
+  await page.getByLabel("次回の宿題の方針").fill(`方針 ${tag}`);
+  await page.getByRole("button", { name: "記録を保存" }).click();
+  await expect(page.getByRole("button", { name: "学習状況と方針を書く" })).toBeVisible();
+  await page.getByRole("button", { name: `生徒 ${tag}`, exact: true }).click();
+  const overview = page.getByRole("region", { name: `生徒 ${tag}さんの今の状況` });
+  await expect(overview).toContainText(`状況 ${tag}`);
+  await expect(overview).toContainText(`方針 ${tag}`);
+  await page
+    .getByRole("listitem")
+    .getByRole("link", { name: "宿題（2月3日出題）", exact: true })
+    .click();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByText(`方針 ${tag}`)).toBeVisible();
+  await page.goBack();
+  await expect(overview).toBeVisible();
+  await page.getByRole("button", { name: "全員" }).click();
+  await expect(overview).toHaveCount(0);
+
+  await page.getByRole("link", { name: "更新情報" }).click();
+  await expect(page.getByText("ver 1.0", { exact: true })).toBeVisible();
 
   // 担当終了にした生徒には、新しい宿題を作れない
   await page.goto("/students");
@@ -702,8 +736,7 @@ test("Adminが先生を追加し、その先生は共有された問題だけを
   await other.getByRole("searchbox", { name: "キーワード" }).fill(tag);
   const row = other.getByRole("listitem").filter({ hasText: `共有 ${tag}` });
   await expect(row).toContainText(`作成：花子${tag}`);
-  // 押せるのは「問題文を見る」だけ
-  await expect(row.getByRole("button")).toHaveCount(1);
+  await expect(row.getByRole("button")).toHaveCount(0);
   await expect(other.getByText(`秘密 ${tag}`)).toHaveCount(0);
   await row.getByRole("link").click();
   await expect(other.getByText("共有の解答")).toBeVisible();

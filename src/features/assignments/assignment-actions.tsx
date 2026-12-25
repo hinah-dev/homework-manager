@@ -31,7 +31,7 @@ export function AssignmentActions({
             icon="trash"
             label="完全に削除"
             ariaLabel={aria("完全に削除")}
-            confirmMessage={`${target}を完全に削除します。PDFと理解度の記録も消えます。元には戻せません。\n問題は残ります。\n\n削除しますか？`}
+            confirmMessage={`${target}を完全に削除します。PDF、理解度、学習状況の記録も消えます。元には戻せません。\n問題は残ります。\n\n削除しますか？`}
             action={purgeAssignments.bind(null, [a.id])}
           />
         )}

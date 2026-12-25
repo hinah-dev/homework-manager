@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { AssignmentActions } from "@/features/assignments/assignment-actions";
+import { AssignmentStatus } from "@/features/assignments/assignment-status";
+import { LessonNotes } from "@/features/assignments/lesson-notes";
 import { PdfDownloads } from "@/features/assignments/pdf-downloads";
 import { getAssignment } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
@@ -23,7 +25,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
         <BackLink href="/assignments">宿題管理</BackLink>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="title">{assignment.title}</h1>
-          {assignment.closed && <span className="badge">解説済み</span>}
+          <AssignmentStatus closed={assignment.closed} />
         </div>
         <p>
           出題日 {formatDay(assignment.issuedOn)}
@@ -53,10 +55,11 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
             <Link className="link" href={`/students/${s.id}`}>
               {s.name}
             </Link>
-            さんの理解度
+            さんの理解度と学習状況
           </h2>
           <p className="hint">押すとすぐに保存します。もう一度押すと、未入力に戻ります。</p>
           <ResultList assignment={assignment} student={s} />
+          <LessonNotes assignmentId={id} student={s} />
         </section>
       ))}
       <Link className="btn" href={`/assignments/new?from=${id}`}>

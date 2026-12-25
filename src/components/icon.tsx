@@ -2,6 +2,7 @@
 const PATHS = {
   plus: "M12 5v14M5 12h14",
   check: "M5 12l5 5L20 7",
+  history: "M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4",
   copy: "M9 9h10v11H9zM5 15V4h10",
   back: "M15 5l-7 7 7 7",
   up: "M6 15l6-6 6 6",

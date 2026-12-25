@@ -134,15 +134,21 @@ export type Database = {
         Row: {
           assignment_id: string;
           student_id: string;
+          progress: string;
+          next_plan: string;
         };
         ComputedFields: never;
         Insert: {
           assignment_id: string;
           student_id: string;
+          progress?: string;
+          next_plan?: string;
         };
         Update: {
           assignment_id?: string;
           student_id?: string;
+          progress?: string;
+          next_plan?: string;
         };
         Relationships: [
           {
@@ -541,6 +547,15 @@ export type Database = {
       is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean };
       delete_assignments: { Args: { p_ids: string[] }; Returns: string[] };
       delete_student: { Args: { p_id: string }; Returns: string[] };
+      save_lesson_note: {
+        Args: {
+          p_assignment_id: string;
+          p_next_plan: string;
+          p_progress: string;
+          p_student_id: string;
+        };
+        Returns: undefined;
+      };
       set_assignment_closed: { Args: { p_closed: boolean; p_id: string }; Returns: undefined };
       set_assignment_trashed: { Args: { p_id: string; p_trashed: boolean }; Returns: undefined };
       update_assignment: {

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Content } from "@/components/content/content";
 import { Icon } from "@/components/icon";
 import { draftKeys, readDraft, removeDraft, useHydrated } from "@/lib/draft";
 import { formatDateTime } from "@/lib/format";
@@ -14,6 +13,7 @@ import { splitGenres } from "./genres";
 import { FilterFields } from "./filter-fields";
 import { newDraftKey, newDraftName, newProblemUrl } from "./new-draft";
 import { ProblemBadges } from "./problem-badges";
+import { ProblemPreview } from "./problem-preview";
 import { PurgeButton } from "./purge-button";
 import type { ProblemRow } from "./queries";
 import { sortProblems, type Sort } from "./sort";
@@ -27,7 +27,7 @@ const INITIAL_VIEW = {
   filter: EMPTY_FILTER,
   sort: { key: "updatedAt", descending: true } as Sort,
   showTrash: false,
-  /** 問題文を開いている問題 */
+  /** 長い問題文を下まで出している問題 */
   opened: [] as string[],
 };
 const DISCARD_WARNING = "まだ保存していない内容が消えます。元には戻せません。破棄しますか？";
@@ -122,7 +122,7 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
             return (
               <li key={name} className="card card-draft row-card">
                 <Link className="row-link" href={newProblemUrl(name)}>
-                  <span className="block text-lg font-bold">
+                  <span className="block text-sm font-bold">
                     {draft?.title?.trim() || "（題名なし）"}
                   </span>
                   {place && <span className="badge">{place}</span>}
@@ -149,35 +149,31 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
               className={`card row-card ${editing ? "card-draft" : ""} border-l-6 ${subjectColor(p.subject).border}`}
             >
               <Link className="row-link" href={`/problems/${p.id}${editing ? "/edit" : ""}`}>
-                <span className="block text-lg font-bold">
-                  <span className="mr-2 text-base font-normal text-neutral-600">No.{p.number}</span>
+                <span className="text-sm font-bold">
+                  <span className="mr-2 font-normal text-neutral-600">No.{p.number}</span>
                   {p.title}
                 </span>
-                <ProblemBadges problem={p} />
               </Link>
               {editing && <span className="badge badge-draft">編集途中です（未保存）</span>}
               <span className="hint">
-                作成 {formatDateTime(p.createdAt)}
-                <br />
-                更新 {formatDateTime(p.updatedAt)}
+                作成 {formatDateTime(p.createdAt)}　更新 {formatDateTime(p.updatedAt)}
+              </span>
+              <ProblemPreview
+                title={p.title}
+                body={p.body}
+                opened={opened.includes(p.id)}
+                onToggle={() =>
+                  setView({
+                    opened: opened.includes(p.id)
+                      ? opened.filter((id) => id !== p.id)
+                      : [...opened, p.id],
+                  })
+                }
+              />
+              <span className="min-w-0 flex-1 basis-60">
+                <ProblemBadges problem={p} />
               </span>
               <span className="row-actions">
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  aria-expanded={opened.includes(p.id)}
-                  aria-label={`「${p.title}」の問題文を${opened.includes(p.id) ? "閉じる" : "見る"}`}
-                  onClick={() =>
-                    setView({
-                      opened: opened.includes(p.id)
-                        ? opened.filter((id) => id !== p.id)
-                        : [...opened, p.id],
-                    })
-                  }
-                >
-                  <Icon name={opened.includes(p.id) ? "up" : "down"} />
-                  {opened.includes(p.id) ? "問題文を閉じる" : "問題文を見る"}
-                </button>
                 {editing ? (
                   <button
                     type="button"
@@ -201,11 +197,6 @@ export function ProblemList({ problems }: { problems: ProblemRow[] }) {
                   {editing ? "続きを編集" : "開く"}
                 </span>
               </span>
-              {opened.includes(p.id) && (
-                <div className="relative z-10 basis-full cursor-auto rounded border border-line bg-white p-5">
-                  <Content markdown={p.body} />
-                </div>
-              )}
             </li>
           );
         })}

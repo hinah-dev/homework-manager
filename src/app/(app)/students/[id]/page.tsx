@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
-import { AssignmentTable } from "@/features/assignments/assignment-table";
+import { AssignmentCards } from "@/features/assignments/assignment-cards";
 import { listAssignments } from "@/features/assignments/queries";
 import { ResultList } from "@/features/assignments/result-list";
 import { unique } from "@/features/problems/filter";
@@ -78,9 +78,9 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           </div>
         </dl>
       </section>
-      <section className="card space-y-4">
+      <section className="space-y-4">
         <h2 className="card-title">出した宿題</h2>
-        <AssignmentTable assignments={issued} student={self} />
+        <AssignmentCards assignments={issued} studentId={id} />
       </section>
       {issued.length > 0 && (
         <section className="card space-y-4">
